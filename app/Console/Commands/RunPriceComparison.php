@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\CompareProductPriceJob;
 use App\Models\Product;
+use App\Services\Ebay\EbayApiClient;
 use Illuminate\Console\Command;
 
 class RunPriceComparison extends Command
@@ -12,8 +13,13 @@ class RunPriceComparison extends Command
 
     protected $description = 'Dispatch eBay competitor price comparison jobs for products (Market Research)';
 
-    public function handle(): int
+    public function handle(EbayApiClient $ebay): int
     {
+        if ($ebay->applicationCredentialChannels()->isEmpty()) {
+            $this->warn('No active eBay store has client_id/client_secret saved; nothing dispatched.');
+            return self::SUCCESS;
+        }
+
         if ($productId = $this->option('product')) {
             CompareProductPriceJob::dispatch((int) $productId);
             $this->info("Dispatched comparison for product {$productId}");

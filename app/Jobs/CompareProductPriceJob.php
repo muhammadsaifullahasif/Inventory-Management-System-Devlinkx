@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\EbayApplicationAuthException;
 use App\Models\Product;
 use App\Services\Ebay\PriceComparisonService;
 use Illuminate\Bus\Queueable;
@@ -36,6 +37,12 @@ class CompareProductPriceJob implements ShouldQueue
             Log::channel('ebay-price-comparison')->info('Compared', [
                 'product_id' => $this->productId,
                 'sellers_found' => $count,
+            ]);
+        } catch (EbayApplicationAuthException $e) {
+            // Credentials problem: retrying (or filling failed_jobs) can't help. Log once and drop the job.
+            Log::channel('ebay-price-comparison')->warning('Skipped, eBay application auth unavailable', [
+                'product_id' => $this->productId,
+                'error' => $e->getMessage(),
             ]);
         } finally {
             usleep(self::API_COOLDOWN_MICROSECONDS);

@@ -2,6 +2,7 @@
 
 namespace App\Services\Ebay;
 
+use App\Exceptions\EbayApplicationAuthException;
 use Exception;
 use App\Models\SalesChannel;
 use Illuminate\Support\Facades\Cache;
@@ -82,19 +83,57 @@ class EbayApiClient
     // =========================================
 
     /**
-     * App-level OAuth token via client_credentials grant. No per-user authorization
-     * needed — used for public/browse-style eBay endpoints (e.g. price comparison search).
+     * Active eBay stores that have their own client_id/client_secret saved.
      */
-    public function getApplicationToken(): string
+    public function applicationCredentialChannels(): \Illuminate\Support\Collection
     {
-        return Cache::remember('ebay_application_token', now()->addMinutes(110), function () {
-            $clientId = config('services.ebay.client_id');
-            $clientSecret = config('services.ebay.client_secret');
+        return SalesChannel::query()
+            ->where('type', 'ebay')
+            ->where('active_status', 1)
+            ->where('delete_status', '0')
+            ->whereNotNull('client_id')->where('client_id', '!=', '')
+            ->whereNotNull('client_secret')->where('client_secret', '!=', '')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (SalesChannel $c) => !empty($c->client_secret))
+            ->values();
+    }
+
+    /**
+     * App-level OAuth token via client_credentials grant, using a store's own
+     * credentials (stored per SalesChannel). No per-user authorization needed —
+     * used for public/browse-style eBay endpoints (e.g. price comparison search).
+     *
+     * If no channel is given, stores are tried in order until one yields a token.
+     * Tokens are cached per store.
+     *
+     * @throws EbayApplicationAuthException when no store can obtain a token
+     */
+    public function getApplicationToken(?SalesChannel $salesChannel = null): string
+    {
+        $channels = $salesChannel ? collect([$salesChannel]) : $this->applicationCredentialChannels();
+
+        if ($channels->isEmpty()) {
+            throw new EbayApplicationAuthException('No active eBay store has client_id/client_secret configured.');
+        }
+
+        $errors = [];
+        foreach ($channels as $channel) {
+            $cacheKey = 'ebay_application_token_' . $channel->id;
+
+            if ($token = Cache::get($cacheKey)) {
+                return $token;
+            }
+
+            if (empty($channel->client_id) || empty($channel->client_secret)) {
+                $errors[] = "store #{$channel->id}: missing credentials";
+                continue;
+            }
 
             $response = Http::timeout(60)->connectTimeout(30)
                 ->withHeaders([
                     'Content-Type' => 'application/x-www-form-urlencoded',
-                    'Authorization' => 'Basic ' . base64_encode($clientId . ':' . $clientSecret),
+                    'Authorization' => 'Basic ' . base64_encode($channel->client_id . ':' . $channel->client_secret),
                 ])
                 ->asForm()
                 ->post(self::EBAY_TOKEN_URL, [
@@ -102,12 +141,16 @@ class EbayApiClient
                     'scope' => 'https://api.ebay.com/oauth/api_scope',
                 ]);
 
-            if ($response->failed()) {
-                throw new Exception('Failed to get eBay application token: ' . $response->body());
+            $token = $response->successful() ? $response->json('access_token') : null;
+            if ($token) {
+                Cache::put($cacheKey, $token, now()->addMinutes(110));
+                return $token;
             }
 
-            return $response->json('access_token');
-        });
+            $errors[] = "store #{$channel->id}: " . $response->status() . ' ' . $response->body();
+        }
+
+        throw new EbayApplicationAuthException('Failed to get eBay application token. ' . implode(' | ', $errors));
     }
 
     // =========================================
