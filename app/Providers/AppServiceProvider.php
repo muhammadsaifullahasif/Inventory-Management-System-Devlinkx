@@ -204,14 +204,14 @@ class AppServiceProvider extends ServiceProvider
         // entries automatically) so System Health can flag overdue/missed tasks.
         Event::listen(ScheduledTaskFinished::class, function (ScheduledTaskFinished $event) {
             ScheduleTaskRun::updateOrCreate(
-                ['command' => $event->task->getSummaryForDisplay()],
+                ['command' => ScheduleTaskRun::keyFor($event->task->getSummaryForDisplay())],
                 ['status' => 'success', 'last_ran_at' => now(), 'runtime_ms' => (int) round($event->runtime * 1000)]
             );
         });
 
         Event::listen(ScheduledTaskFailed::class, function (ScheduledTaskFailed $event) {
             ScheduleTaskRun::updateOrCreate(
-                ['command' => $event->task->getSummaryForDisplay()],
+                ['command' => ScheduleTaskRun::keyFor($event->task->getSummaryForDisplay())],
                 ['status' => 'failed', 'last_ran_at' => now()]
             );
         });

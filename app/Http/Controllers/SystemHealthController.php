@@ -335,7 +335,10 @@ class SystemHealthController extends Controller
 
         $schedule = app(Schedule::class);
 
-        $runs = DB::table('schedule_task_runs')->get()->keyBy('command');
+        // Key by binary-independent command (rows written before this change still hold
+        // the PHP path); when several rows collapse to one key, keep the most recent run.
+        $runs = DB::table('schedule_task_runs')->orderBy('last_ran_at')->get()
+            ->keyBy(fn ($row) => \App\Models\ScheduleTaskRun::keyFor($row->command));
 
         $tasks = collect($schedule->events())
             ->map(function ($event) use ($runs) {
@@ -346,7 +349,7 @@ class SystemHealthController extends Controller
                 }
 
                 $command = $event->getSummaryForDisplay();
-                $run = $runs->get($command);
+                $run = $runs->get(\App\Models\ScheduleTaskRun::keyFor($command));
                 $lastRanAt = $run?->last_ran_at ? \Carbon\Carbon::parse($run->last_ran_at) : null;
 
                 // Overdue: never ran, or last ran before the previous point this
