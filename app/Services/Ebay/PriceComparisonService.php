@@ -33,6 +33,15 @@ class PriceComparisonService
             ? $this->browseClient->searchByImage($imageBase64, $keyword, self::SEARCH_LIMIT)
             : $this->browseClient->searchActiveListings($keyword, self::SEARCH_LIMIT);
 
+        // Diagnostic: shows in the log whether eBay is returning sold counts for this search at all.
+        $withSold = count(array_filter($itemSummaries, fn ($item) => isset($item['estimatedAvailabilities'][0]['estimatedSoldQuantity'])));
+        Log::channel('ebay-price-comparison')->info('Search results', [
+            'product_id' => $product->id,
+            'via' => $imageBase64 ? 'image' : 'keyword',
+            'items' => count($itemSummaries),
+            'items_with_sold_quantity' => $withSold,
+        ]);
+
         $topSellers = $this->rankSellersBySales($itemSummaries);
         if (empty($topSellers)) {
             Log::channel('ebay-price-comparison')->info('No sellers found', ['product_id' => $product->id]);

@@ -45,6 +45,9 @@ class EbayBrowseClient
 
         $query = [
             'filter' => 'buyingOptions:{FIXED_PRICE}, itemLocationCountry:US',
+            // Same as the keyword search: without it eBay leaves out estimatedAvailabilities.estimatedSoldQuantity,
+            // and every product with an image (the image search path) was stored with no sold count at all.
+            'fieldgroups' => 'EXTENDED',
             'limit' => $limit,
         ];
         if ($keyword) {
