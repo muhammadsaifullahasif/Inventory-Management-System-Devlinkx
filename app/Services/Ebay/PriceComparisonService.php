@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\ProductPriceComparison;
 use App\Models\ProductPriceSnapshot;
 use App\Models\SalesChannel;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,13 +34,18 @@ class PriceComparisonService
             ? $this->browseClient->searchByImage($imageBase64, $keyword, self::SEARCH_LIMIT)
             : $this->browseClient->searchActiveListings($keyword, self::SEARCH_LIMIT);
 
-        // Diagnostic: shows in the log whether eBay is returning sold counts for this search at all.
-        $withSold = count(array_filter($itemSummaries, fn ($item) => isset($item['estimatedAvailabilities'][0]['estimatedSoldQuantity'])));
+        // eBay's search results do not carry sold counts (confirmed in production); only the single-item call does.
+        $withSold = $this->countWithSold($itemSummaries);
+        $lookups = 0;
+        if ($withSold === 0) {
+            [$itemSummaries, $lookups] = $this->addSoldCounts($itemSummaries);
+        }
         Log::channel('ebay-price-comparison')->info('Search results', [
             'product_id' => $product->id,
             'via' => $imageBase64 ? 'image' : 'keyword',
             'items' => count($itemSummaries),
-            'items_with_sold_quantity' => $withSold,
+            'items_with_sold_quantity' => $this->countWithSold($itemSummaries),
+            'item_lookups' => $lookups,
         ]);
 
         $topSellers = $this->rankSellersBySales($itemSummaries);
@@ -52,6 +58,70 @@ class PriceComparisonService
         $product->forceFill(['price_last_compared_at' => now()])->save();
 
         return count($topSellers);
+    }
+
+    private function countWithSold(array $itemSummaries): int
+    {
+        return count(array_filter($itemSummaries, fn ($item) => isset($item['estimatedAvailabilities'][0]['estimatedSoldQuantity'])));
+    }
+
+    /**
+     * Fills in estimatedAvailabilities for a few candidate listings with one getItem call each.
+     * Candidates are the first listing of each competitor seller in eBay's own result order, so only
+     * those sellers are ranked by real sold counts. Calls are capped per product and per hour
+     * (config market_research.sold_lookup), because they share the Browse API's daily quota with the searches.
+     *
+     * @return array{0: array, 1: int} the item summaries and the number of getItem calls made
+     */
+    protected function addSoldCounts(array $itemSummaries): array
+    {
+        $config = config('market_research.sold_lookup');
+        if (!($config['enabled'] ?? false)) {
+            return [$itemSummaries, 0];
+        }
+
+        $perProduct = max(0, (int) ($config['max_per_product'] ?? 0));
+        $perHour = max(0, (int) ($config['calls_per_hour'] ?? 0));
+        $hourKey = 'ebay-sold-lookups:' . now()->format('YmdH');
+        Cache::add($hourKey, 0, 7200);
+
+        $ours = $this->ourSellerUsernames();
+        $seen = [];
+        $calls = 0;
+
+        foreach ($itemSummaries as $index => $item) {
+            if ($calls >= $perProduct) {
+                break;
+            }
+
+            $seller = strtolower((string) ($item['seller']['username'] ?? ''));
+            $itemId = $item['itemId'] ?? null;
+            if ($seller === '' || !$itemId || isset($seen[$seller]) || in_array($seller, $ours, true)) {
+                continue;
+            }
+            $seen[$seller] = true;
+
+            if ((int) Cache::increment($hourKey) > $perHour) {
+                Log::channel('ebay-price-comparison')->info('Sold-count lookups skipped, hourly budget used up', ['budget' => $perHour]);
+                break;
+            }
+
+            try {
+                $details = $this->browseClient->getItem($itemId);
+            } catch (\Throwable $e) {
+                Log::channel('ebay-price-comparison')->warning('Sold-count lookup failed', ['item_id' => $itemId, 'error' => $e->getMessage()]);
+                $details = null;
+            }
+            $calls++;
+
+            if (isset($details['estimatedAvailabilities'])) {
+                $itemSummaries[$index]['estimatedAvailabilities'] = $details['estimatedAvailabilities'];
+            }
+
+            usleep(250000); // same courtesy delay the job uses between eBay calls
+        }
+
+        return [$itemSummaries, $calls];
     }
 
     private const MAX_TAG_TERMS = 5; // cap tags appended to query — too many terms over-narrows eBay's match
