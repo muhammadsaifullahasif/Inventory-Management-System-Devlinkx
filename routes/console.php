@@ -105,6 +105,13 @@ Schedule::command('price-comparison:run --limit=50')
     ->appendOutputTo(storage_path('logs/price-comparison.log'))
     ->onFailure($onScheduleFailure('price-comparison:run'));
 
+// Market Research: drop price snapshots past the retention window (default 400 days)
+Schedule::command('price-snapshots:prune')
+    ->dailyAt('04:30')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/price-snapshots-prune.log'))
+    ->onFailure($onScheduleFailure('price-snapshots:prune'));
+
 // Backup Settings page (backup_settings table) toggles all three below.
 $backupScheduleEnabled = fn () => BackupSetting::current()->schedule_enabled;
 

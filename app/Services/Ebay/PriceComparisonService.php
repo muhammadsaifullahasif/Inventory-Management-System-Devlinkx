@@ -4,6 +4,7 @@ namespace App\Services\Ebay;
 
 use App\Models\Product;
 use App\Models\ProductPriceComparison;
+use App\Models\ProductPriceSnapshot;
 use App\Models\SalesChannel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -155,7 +156,8 @@ class PriceComparisonService
                 continue;
             }
 
-            $sold = (int) ($item['estimatedAvailabilities'][0]['estimatedSoldQuantity'] ?? 0);
+            $soldRaw = $item['estimatedAvailabilities'][0]['estimatedSoldQuantity'] ?? null;
+            $sold = (int) ($soldRaw ?? 0);
             $price = (float) ($item['price']['value'] ?? 0);
             $currency = $item['price']['currency'] ?? 'USD';
 
@@ -166,6 +168,7 @@ class PriceComparisonService
                     'price' => $price,
                     'currency' => $currency,
                     'sold' => $sold,
+                    'sold_reported' => $soldRaw !== null, // false = eBay sent no figure (snapshot stores NULL, not 0)
                     'item_id' => $item['itemId'] ?? null,
                     'url' => $item['itemWebUrl'] ?? null,
                 ];
@@ -195,6 +198,18 @@ class PriceComparisonService
                     'channel_item_id' => $seller['item_id'],
                     'listing_url' => $seller['url'],
                     'rank' => $index + 1, // 1 = most units sold
+                    'captured_at' => $now,
+                ]);
+
+                // Append-only history; the table above only ever holds the latest run.
+                ProductPriceSnapshot::create([
+                    'product_id' => $product->id,
+                    'competitor_seller' => $seller['seller'],
+                    'channel_item_id' => $seller['item_id'],
+                    'price' => number_format((float) $seller['price'], 2, '.', ''),
+                    'currency' => $seller['currency'],
+                    'sold_quantity' => ($seller['sold_reported'] ?? true) ? $seller['sold'] : null,
+                    'rank' => $index + 1,
                     'captured_at' => $now,
                 ]);
             }
