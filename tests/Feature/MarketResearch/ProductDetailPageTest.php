@@ -249,6 +249,29 @@ class ProductDetailPageTest extends TestCase
         $response->assertSee('https://www.ebay.com/itm/1')->assertSee('alpha')->assertSee('beta')->assertSee('Below median');
     }
 
+    public function test_the_latest_table_says_not_reported_instead_of_showing_a_made_up_zero(): void
+    {
+        $id = $this->product();
+        $at = now();
+        foreach ([[1, 'alpha', 42], [2, 'beta', null], [3, 'gamma', 0]] as [$rank, $seller, $sold]) {
+            ProductPriceComparison::create([
+                'product_id' => $id, 'competitor_seller' => $seller, 'competitor_price' => '9.00', 'currency' => 'USD',
+                'items_sold_last_month' => (int) $sold, 'channel_item_id' => "I{$rank}", 'rank' => $rank, 'captured_at' => $at,
+            ]);
+            ProductPriceSnapshot::create([
+                'product_id' => $id, 'competitor_seller' => $seller, 'channel_item_id' => "I{$rank}", 'price' => '9.00',
+                'currency' => 'USD', 'sold_quantity' => $sold, 'rank' => $rank, 'captured_at' => $at,
+            ]);
+        }
+
+        $html = $this->page($id)->assertOk()->getContent();
+        $latest = substr($html, strpos($html, 'Latest competitors'), strpos($html, 'Reading history') - strpos($html, 'Latest competitors'));
+
+        $this->assertMatchesRegularExpression('/alpha.*?<td>42<\/td>/s', $latest);
+        $this->assertMatchesRegularExpression('/beta.*?<td>not reported<\/td>/s', $latest);
+        $this->assertMatchesRegularExpression('/gamma.*?<td>0<\/td>/s', $latest, 'a reported zero stays 0');
+    }
+
     public function test_output_is_escaped_and_unsafe_links_are_not_rendered(): void
     {
         $id = $this->product(['name' => '<b>Pad</b>']);

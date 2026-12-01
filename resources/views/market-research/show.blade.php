@@ -188,7 +188,7 @@
                                     <td>{{ $comparison->rank }}</td>
                                     <td>{{ $comparison->competitor_seller }}</td>
                                     <td>${{ number_format($comparison->competitor_price, 2) }} <span class="text-muted fs-11">{{ $comparison->currency }}</span></td>
-                                    <td>{{ $comparison->items_sold_last_month }}</td>
+                                    <td>{{ $soldByRank[$comparison->rank] ?? 'not reported' }}</td>
                                     <td>{{ $comparison->captured_at ? $comparison->captured_at->format('M d, Y H:i') : '-' }}</td>
                                     <td>
                                         @if($comparison->listing_url && preg_match('#^https?://#i', $comparison->listing_url))

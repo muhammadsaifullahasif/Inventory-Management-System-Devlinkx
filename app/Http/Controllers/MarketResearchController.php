@@ -11,6 +11,7 @@ use App\Models\SalesChannel;
 use App\Models\Warehouse;
 use App\Models\MarketResearchSetting;
 use App\Models\ProductMarketMetric;
+use App\Models\ProductPriceSnapshot;
 use App\Services\MarketResearch\ProductCostResolver;
 use App\Services\MarketResearch\ProductMarketHistory;
 use App\Services\MarketResearch\ProductMarketSummary;
@@ -89,7 +90,15 @@ class MarketResearchController extends Controller
 
         $product->load(['priceComparisons' => fn ($q) => $q->orderBy('rank'), 'category', 'brand']);
 
+        // The latest-competitors table stores 0 when eBay sent no sold count; the snapshot of the same run
+        // keeps NULL for "not reported", so the page reads the figure from there.
+        $latestRun = $product->priceComparisons->max('captured_at');
+        $soldByRank = $latestRun
+            ? ProductPriceSnapshot::where('product_id', $product->id)->where('captured_at', $latestRun)->pluck('sold_quantity', 'rank')
+            : collect();
+
         return view('market-research.show', [
+            'soldByRank' => $soldByRank,
             'product' => $product,
             'range' => $range,
             'ranges' => ProductMarketHistory::RANGES,
