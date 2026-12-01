@@ -39,6 +39,32 @@ class EbayBrowseClient
         return $response->json('itemSummaries', []);
     }
 
+    /**
+     * One item's details. Unlike the search results, this response is where eBay documents
+     * estimatedAvailabilities[].estimatedSoldQuantity. Costs one call of the Browse API's daily quota.
+     * $itemId is the id as the search returns it (for example "v1|1234567890|0").
+     */
+    public function getItem(string $itemId): ?array
+    {
+        $token = $this->apiClient->getApplicationToken();
+
+        $response = Http::timeout(60)->connectTimeout(30)
+            ->withToken($token)
+            ->withHeaders(['X-EBAY-C-MARKETPLACE-ID' => 'EBAY_US'])
+            ->get(self::BASE_URL . '/item/' . rawurlencode($itemId));
+
+        if ($response->failed()) {
+            Log::channel('ebay-price-comparison')->warning('eBay getItem failed', [
+                'item_id' => $itemId,
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+            return null;
+        }
+
+        return $response->json();
+    }
+
     public function searchByImage(string $base64Image, ?string $keyword, int $limit = 50): array
     {
         $token = $this->apiClient->getApplicationToken();
