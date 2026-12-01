@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Rack;
 use App\Models\SalesChannel;
 use App\Models\Warehouse;
+use App\Services\MarketResearch\ProductMarketSummary;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -35,7 +36,7 @@ class MarketResearchController extends Controller
         $this->middleware(PermissionMiddleware::using('export market-research'), ['only' => ['export']]);
     }
 
-    public function index(Request $request)
+    public function index(Request $request, ProductMarketSummary $summary)
     {
         $sortBy = self::PRODUCT_SORT_COLUMNS[$request->get('sort_by')] ?? 'price_last_compared_at';
         $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
@@ -49,9 +50,13 @@ class MarketResearchController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
+        $summaries = $products->getCollection()
+            ->mapWithKeys(fn (Product $product) => [$product->id => $summary->forProduct($product)]);
+
         return view('market-research.index', array_merge(
             [
                 'products' => $products,
+                'summaries' => $summaries,
                 'categoryIds' => array_filter((array) $request->get('category_id', [])),
                 'brandIds' => array_filter((array) $request->get('brand_id', [])),
             ],

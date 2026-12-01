@@ -156,6 +156,7 @@
                                         <th>Category</th>
                                     @endif
                                 @endforeach
+                                <th>Market Summary</th>
                                 <th>Competitors (ranked by units sold)</th>
                             </tr>
                         </thead>
@@ -181,6 +182,25 @@
                                     <td>
                                         {{ $product->price_last_compared_at ? $product->price_last_compared_at->format('M d, Y H:i') : 'Never' }}
                                     </td>
+                                    <td style="min-width: 150px;">
+                                        @php
+                                            $summary = $summaries[$product->id] ?? null;
+                                            $stats = $summary['stats'] ?? null;
+                                            $badge = ['below' => 'bg-soft-success text-success', 'at' => 'bg-soft-warning text-warning', 'above' => 'bg-soft-danger text-danger'];
+                                        @endphp
+                                        @if($stats && $stats['count'] > 0)
+                                            <div class="fs-12">Median <span class="fw-semibold">${{ number_format($stats['median'], 2) }}</span></div>
+                                            <div class="text-muted fs-11">Range ${{ number_format($stats['min'], 2) }} &ndash; ${{ number_format($stats['max'], 2) }}</div>
+                                            @if($summary['position'])
+                                                <span class="badge {{ $badge[$summary['position']] }} mt-1">
+                                                    {{ ucfirst($summary['position']) }} median
+                                                    ({{ $summary['difference_pct'] > 0 ? '+' : '' }}{{ number_format($summary['difference_pct'], 1) }}%)
+                                                </span>
+                                            @endif
+                                        @else
+                                            <span class="text-muted fs-12">-</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         @forelse ($product->priceComparisons as $comparison)
                                             <div class="mb-1">
@@ -198,7 +218,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center py-4 text-muted">No price comparisons captured yet.</td>
+                                    <td colspan="8"class="text-center py-4 text-muted">No price comparisons captured yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>
