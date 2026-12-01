@@ -101,8 +101,9 @@ class PriceComparisonService
             }
             $seen[$seller] = true;
 
-            $used = (int) Cache::increment($hourKey);
-            if ($used > $perHour) {
+            // The counter only ever counts real getItem calls, so it can be compared with the log's item_lookups.
+            $used = (int) Cache::get($hourKey, 0);
+            if ($used >= $perHour) {
                 Log::channel('ebay-price-comparison')->info('Sold-count lookups skipped, hourly budget used up', [
                     'budget' => $perHour,
                     'counter' => $used,
@@ -111,6 +112,7 @@ class PriceComparisonService
                 ]);
                 break;
             }
+            Cache::increment($hourKey);
 
             try {
                 $details = $this->browseClient->getItem($itemId);

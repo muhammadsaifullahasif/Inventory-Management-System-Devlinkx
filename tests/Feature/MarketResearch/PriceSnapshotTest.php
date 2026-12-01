@@ -186,6 +186,20 @@ class PriceSnapshotTest extends TestCase
         $this->assertCount(1, $calls, 'per hour');
     }
 
+    public function test_the_hourly_counter_counts_only_real_calls(): void
+    {
+        config(['market_research.sold_lookup' => ['enabled' => true, 'max_per_product' => 4, 'calls_per_hour' => 3]]);
+        $product = $this->product();
+        $key = 'ebay-sold-lookups:' . now()->format('YmdH');
+
+        // three products, each with three candidate sellers: only 3 calls can ever be made
+        foreach (range(1, 3) as $run) {
+            $this->serviceWithItemLookups($this->searchResults(), ['A1' => 1, 'B1' => 2, 'C1' => 3])->compareProduct($product);
+        }
+
+        $this->assertSame(3, (int) \Illuminate\Support\Facades\Cache::get($key), 'skipped attempts must not push the counter past the budget');
+    }
+
     public function test_a_failed_lookup_leaves_the_sold_count_unreported_and_the_run_succeeds(): void
     {
         config(['market_research.sold_lookup' => ['enabled' => true, 'max_per_product' => 4, 'calls_per_hour' => 100]]);
