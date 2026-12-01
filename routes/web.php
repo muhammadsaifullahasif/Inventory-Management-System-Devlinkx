@@ -9,6 +9,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\MessageController;
+use App\Http\Controllers\MarketResearchSettingController;
 use App\Http\Controllers\MessageSettingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderReturnController;
@@ -114,6 +115,8 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/backup', [BackupSettingController::class, 'update'])->name('backup.update');
         Route::get('/shipping', [ShippingSettingController::class, 'edit'])->name('shipping.edit');
         Route::put('/shipping', [ShippingSettingController::class, 'update'])->name('shipping.update');
+        Route::get('/market-research', [MarketResearchSettingController::class, 'edit'])->name('market-research.edit');
+        Route::put('/market-research', [MarketResearchSettingController::class, 'update'])->name('market-research.update');
         Route::get('/messages', [MessageSettingController::class, 'edit'])->name('messages.edit');
         Route::put('/messages/auto-reply', [MessageSettingController::class, 'updateAutoReply'])->name('messages.auto-reply.update');
         Route::post('/messages/replies',[MessageSettingController::class, 'store'])->name('messages.replies.store');

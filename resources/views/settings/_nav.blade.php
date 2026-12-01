@@ -28,6 +28,13 @@
                 </a>
             </li>
         @endcan
+        @can('manage market-research-settings')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('settings.market-research.*') ? 'active' : '' }}" href="{{ route('settings.market-research.edit') }}">
+                    <i class="feather-trending-up me-1"></i> Market Research
+                </a>
+            </li>
+        @endcan
         @can('manage message-settings')
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('settings.messages.*') ? 'active' : '' }}" href="{{ route('settings.messages.edit') }}">

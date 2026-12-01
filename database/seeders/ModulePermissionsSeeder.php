@@ -20,6 +20,7 @@ class ModulePermissionsSeeder extends Seeder
             // Market Research
             ['name' => 'view market-research', 'category' => 'Market Research'],
             ['name' => 'export market-research', 'category' => 'Market Research'],
+            ['name' => 'manage market-research-settings', 'category' => 'Market Research'],
 
             // System Health
             ['name' => 'view system-health', 'category' => 'System Health'],

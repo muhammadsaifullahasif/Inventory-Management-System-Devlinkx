@@ -16,6 +16,7 @@ class SettingsController extends Controller
             $user->can('manage backup-settings') => redirect()->route('settings.backup.edit'),
             $user->can('edit shipping') => redirect()->route('settings.shipping.edit'),
             $user->can('manage message-settings') => redirect()->route('settings.messages.edit'),
+            $user->can('manage market-research-settings') => redirect()->route('settings.market-research.edit'),
             default => abort(403),
         };
     }

@@ -17,17 +17,19 @@ class ProductMarketSummary
     /** Our price within this many percent of the median counts as "at" the market. */
     public const AT_TOLERANCE_PCT = 1.0;
 
-    public function __construct(private PriceStatistics $statistics)
+    public function __construct(private PriceStatistics $statistics, private ?ProfitCalculator $profit = null)
     {
+        $this->profit ??= new ProfitCalculator();
     }
 
     /**
      * @return array{
      *   stats: array, our_price: ?float, position: ?string, difference_pct: ?float,
+     *   unit_cost: ?float, margin: ?array{current:array, at_median:array},
      *   cheapest: ?array{seller:string, price:float, url:?string, currency:string}
      * }
      */
-    public function forProduct(Product $product): array
+    public function forProduct(Product $product, ?float $unitCost = null, ?array $profitSettings = null): array
     {
         $comparisons = $product->priceComparisons;
 
@@ -44,6 +46,13 @@ class ProductMarketSummary
             'our_price' => $ourPrice,
             'position' => $position['position'],
             'difference_pct' => $position['difference_pct'],
+            'unit_cost' => $unitCost !== null && $unitCost > 0 ? $unitCost : null,
+            // Profit at our current price, and if we matched the median competitor price.
+            // null when no profit settings were supplied.
+            'margin' => $profitSettings === null ? null : [
+                'current' => $this->profit->calculate($ourPrice, $unitCost, $profitSettings),
+                'at_median' => $this->profit->calculate($stats['median'], $unitCost, $profitSettings),
+            ],
             'cheapest' => $cheapestRow ? [
                 'seller' => $cheapestRow->competitor_seller,
                 'price' => (float) $cheapestRow->competitor_price,

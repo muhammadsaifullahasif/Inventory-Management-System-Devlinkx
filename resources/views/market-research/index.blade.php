@@ -197,6 +197,22 @@
                                                     ({{ $summary['difference_pct'] > 0 ? '+' : '' }}{{ number_format($summary['difference_pct'], 1) }}%)
                                                 </span>
                                             @endif
+                                            @if($summary['margin'])
+                                                @php($m = $summary['margin'])
+                                                <div class="fs-11 mt-1">
+                                                    @if($m['current']['cost_known'])
+                                                        <div>Margin now:
+                                                            <span class="fw-semibold {{ ($m['current']['profit'] ?? 0) < 0 ? 'text-danger' : '' }}">{{ $m['current']['margin_pct'] !== null ? number_format($m['current']['margin_pct'], 1) . '%' : '-' }}</span>
+                                                        </div>
+                                                        <div>At median:
+                                                            <span class="fw-semibold {{ ($m['at_median']['profit'] ?? 0) < 0 ? 'text-danger' : '' }}">{{ $m['at_median']['margin_pct'] !== null ? number_format($m['at_median']['margin_pct'], 1) . '%' : '-' }}</span>
+                                                        </div>
+                                                        <div class="text-muted">Max buy ${{ number_format($m['at_median']['max_purchase_price'] ?? 0, 2) }}</div>
+                                                    @else
+                                                        <span class="text-muted">Cost unknown</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         @else
                                             <span class="text-muted fs-12">-</span>
                                         @endif

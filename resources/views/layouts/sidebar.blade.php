@@ -449,7 +449,7 @@
                     @endcanany
                 @endcanany
 
-                @canany(['manage general-settings', 'manage audit-settings', 'manage backup-settings', 'edit shipping', 'manage message-settings'])
+                @canany(['manage general-settings', 'manage audit-settings', 'manage backup-settings', 'edit shipping', 'manage message-settings', 'manage market-research-settings'])
                     <!-- Settings Section Caption -->
                     <li class="nxl-item nxl-caption">
                         <label>Settings</label>

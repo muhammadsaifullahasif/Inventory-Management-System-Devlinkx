@@ -9,6 +9,8 @@ use App\Models\Product;
 use App\Models\Rack;
 use App\Models\SalesChannel;
 use App\Models\Warehouse;
+use App\Models\MarketResearchSetting;
+use App\Services\MarketResearch\ProductCostResolver;
 use App\Services\MarketResearch\ProductMarketSummary;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -36,7 +38,7 @@ class MarketResearchController extends Controller
         $this->middleware(PermissionMiddleware::using('export market-research'), ['only' => ['export']]);
     }
 
-    public function index(Request $request, ProductMarketSummary $summary)
+    public function index(Request $request, ProductMarketSummary $summary, ProductCostResolver $costResolver)
     {
         $sortBy = self::PRODUCT_SORT_COLUMNS[$request->get('sort_by')] ?? 'price_last_compared_at';
         $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
@@ -50,8 +52,13 @@ class MarketResearchController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
+        $costs = $costResolver->forProducts($products->getCollection()->pluck('id')->all());
+        $profitSettings = MarketResearchSetting::current()->toCalculatorSettings();
+
         $summaries = $products->getCollection()
-            ->mapWithKeys(fn (Product $product) => [$product->id => $summary->forProduct($product)]);
+            ->mapWithKeys(fn (Product $product) => [
+                $product->id => $summary->forProduct($product, $costs[$product->id] ?? null, $profitSettings),
+            ]);
 
         return view('market-research.index', array_merge(
             [
