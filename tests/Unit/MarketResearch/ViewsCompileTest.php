@@ -29,6 +29,7 @@ class ViewsCompileTest extends TestCase
     {
         return [
             'market research list' => ['market-research/index'],
+            'market research detail' => ['market-research/show'],
             'market research settings' => ['settings/market-research'],
         ];
     }

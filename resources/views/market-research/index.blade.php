@@ -180,6 +180,7 @@
                                     <td style="max-width: 260px;">
                                         <div style="white-space: normal; width: 260px; display: block;" class="fw-medium">{{ $product->name }}</div>
                                         <div class="text-muted fs-12">{{ $product->sku }}</div>
+                                        <a href="{{ route('market-research.show', $product) }}" class="fs-12">View details &amp; charts</a>
                                     </td>
                                     <td>{{ $product->brand->name ?? '-' }}</td>
                                     <td>{{ $product->category->name ?? '-' }}</td>

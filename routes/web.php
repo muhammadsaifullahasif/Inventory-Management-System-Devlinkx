@@ -171,6 +171,7 @@ Route::middleware(['auth'])->group(function () {
     // Market Research (eBay competitor price comparison)
     Route::get('/market-research', [MarketResearchController::class, 'index'])->name('market-research.index');
     Route::get('/market-research/export', [MarketResearchController::class, 'export'])->name('market-research.export');
+    Route::get('/market-research/{product}', [MarketResearchController::class, 'show'])->whereNumber('product')->name('market-research.show');
 
     // Product Bundle Stock Calculation (AJAX)
     Route::post('/bundles/calculate-stock', [ProductController::class, 'calculateStock'])->name('bundles.calculate-stock');

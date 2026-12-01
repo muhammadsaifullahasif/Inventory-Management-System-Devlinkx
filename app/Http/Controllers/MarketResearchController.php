@@ -12,6 +12,7 @@ use App\Models\Warehouse;
 use App\Models\MarketResearchSetting;
 use App\Models\ProductMarketMetric;
 use App\Services\MarketResearch\ProductCostResolver;
+use App\Services\MarketResearch\ProductMarketHistory;
 use App\Services\MarketResearch\ProductMarketSummary;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -35,7 +36,7 @@ class MarketResearchController extends Controller
 
     public function __construct()
     {
-        $this->middleware(PermissionMiddleware::using('view market-research'), ['only' => ['index']]);
+        $this->middleware(PermissionMiddleware::using('view market-research'), ['only' => ['index', 'show']]);
         $this->middleware(PermissionMiddleware::using('export market-research'), ['only' => ['export']]);
     }
 
@@ -73,6 +74,35 @@ class MarketResearchController extends Controller
             ],
             $this->filterOptions()
         ));
+    }
+
+    public function show(
+        Request $request,
+        Product $product,
+        ProductMarketSummary $summary,
+        ProductCostResolver $costResolver,
+        ProductMarketHistory $history
+    ) {
+        abort_if((string) $product->delete_status === '1', 404);
+
+        $range = ProductMarketHistory::normalizeRange($request->query('range'));
+
+        $product->load(['priceComparisons' => fn ($q) => $q->orderBy('rank'), 'category', 'brand']);
+
+        return view('market-research.show', [
+            'product' => $product,
+            'range' => $range,
+            'ranges' => ProductMarketHistory::RANGES,
+            'summary' => $summary->forProduct(
+                $product,
+                $costResolver->forProducts([$product->id])[$product->id] ?? null,
+                MarketResearchSetting::current()->toCalculatorSettings()
+            ),
+            'metric' => ProductMarketMetric::where('product_id', $product->id)->first(),
+            'charts' => $history->charts($product->id, $range),
+            'readings' => $history->readings($product->id, $range),
+            'demandWeights' => config('market_research.demand.weights'),
+        ]);
     }
 
     public function export(Request $request)
