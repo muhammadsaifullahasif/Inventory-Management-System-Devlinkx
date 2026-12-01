@@ -203,7 +203,9 @@
                                                 </span>
                                             @endif
                                             @if($summary['margin'])
-                                                @php($m = $summary['margin'])
+                                                @php
+                                                    $m = $summary['margin'];
+                                                @endphp
                                                 <div class="fs-11 mt-1">
                                                     @if($m['current']['cost_known'])
                                                         <div>Margin now:
@@ -238,7 +240,9 @@
                                             @endif
                                             <div class="mt-1">
                                                 @if($d->trend)
-                                                    @php [$icon, $color, $word] = $arrows[$d->trend]; @endphp
+                                                    @php
+                                                        [$icon, $color, $word] = $arrows[$d->trend];
+                                                    @endphp
                                                     <span class="{{ $color }} fs-12"><i class="{{ $icon }}"></i> {{ $word }}</span>
                                                 @else
                                                     <span class="text-muted fs-11">No trend yet</span>
