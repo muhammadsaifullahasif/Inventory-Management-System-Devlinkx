@@ -101,8 +101,14 @@ class PriceComparisonService
             }
             $seen[$seller] = true;
 
-            if ((int) Cache::increment($hourKey) > $perHour) {
-                Log::channel('ebay-price-comparison')->info('Sold-count lookups skipped, hourly budget used up', ['budget' => $perHour]);
+            $used = (int) Cache::increment($hourKey);
+            if ($used > $perHour) {
+                Log::channel('ebay-price-comparison')->info('Sold-count lookups skipped, hourly budget used up', [
+                    'budget' => $perHour,
+                    'counter' => $used,
+                    'key' => $hourKey,
+                    'cache_store' => config('cache.default'),
+                ]);
                 break;
             }
 
