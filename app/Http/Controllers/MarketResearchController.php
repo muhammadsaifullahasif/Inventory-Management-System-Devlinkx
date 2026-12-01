@@ -10,6 +10,7 @@ use App\Models\Rack;
 use App\Models\SalesChannel;
 use App\Models\Warehouse;
 use App\Models\MarketResearchSetting;
+use App\Models\ProductMarketMetric;
 use App\Services\MarketResearch\ProductCostResolver;
 use App\Services\MarketResearch\ProductMarketSummary;
 use Illuminate\Http\Request;
@@ -64,6 +65,9 @@ class MarketResearchController extends Controller
             [
                 'products' => $products,
                 'summaries' => $summaries,
+                'demand' => ProductMarketMetric::query()
+                    ->whereIn('product_id', $products->getCollection()->pluck('id'))->get()->keyBy('product_id'),
+                'demandWeights' => config('market_research.demand.weights'),
                 'categoryIds' => array_filter((array) $request->get('category_id', [])),
                 'brandIds' => array_filter((array) $request->get('brand_id', [])),
             ],

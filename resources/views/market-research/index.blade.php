@@ -157,6 +157,11 @@
                                     @endif
                                 @endforeach
                                 <th>Market Summary</th>
+                                <th>
+                                    Demand
+                                    <i class="feather-info fs-12 text-muted" data-bs-toggle="tooltip" data-bs-html="true"
+                                       title="Estimated from eBay-reported sold counts we record over time.<br>Score 0&ndash;100 = weighted average of: volume {{ $demandWeights['volume'] }}% (est. units in 30 days), velocity {{ $demandWeights['velocity'] }}% (units per day), price stability {{ $demandWeights['price_stability'] }}% (low price volatility), recency {{ $demandWeights['recency'] }}% (days since the last observed sale). Unknown parts are left out, not counted as zero.<br>Trend compares the last 15 days with the 15 before (more than 20% = rising or falling)."></i>
+                                </th>
                                 <th>Competitors (ranked by units sold)</th>
                             </tr>
                         </thead>
@@ -217,6 +222,35 @@
                                             <span class="text-muted fs-12">-</span>
                                         @endif
                                     </td>
+                                    <td style="min-width: 150px;" title="Estimated from eBay-reported sold counts" data-bs-toggle="tooltip">
+                                        @php
+                                            $d = $demand[$product->id] ?? null;
+                                            $arrows = ['rising' => ['feather-trending-up', 'text-success', 'Rising'], 'falling' => ['feather-trending-down', 'text-danger', 'Falling'], 'stable' => ['feather-minus', 'text-muted', 'Stable']];
+                                        @endphp
+                                        @if($d && ($d->units_per_day_7d !== null || $d->units_per_day_30d !== null))
+                                            <div class="fs-12">
+                                                @if($d->units_per_day_7d !== null)
+                                                    <span class="fw-semibold">{{ number_format($d->units_per_day_7d, 2) }}</span>/day <span class="text-muted fs-11">(7d)</span>
+                                                @endif
+                                            </div>
+                                            @if($d->units_per_day_30d !== null)
+                                                <div class="text-muted fs-11">{{ number_format($d->units_per_day_30d, 2) }}/day (30d)</div>
+                                            @endif
+                                            <div class="mt-1">
+                                                @if($d->trend)
+                                                    @php [$icon, $color, $word] = $arrows[$d->trend]; @endphp
+                                                    <span class="{{ $color }} fs-12"><i class="{{ $icon }}"></i> {{ $word }}</span>
+                                                @else
+                                                    <span class="text-muted fs-11">No trend yet</span>
+                                                @endif
+                                                @if($d->demand_score !== null)
+                                                    <span class="badge bg-soft-primary text-primary ms-1">Score {{ $d->demand_score }}</span>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <span class="text-muted fs-12">Not enough history yet</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         @forelse ($product->priceComparisons as $comparison)
                                             <div class="mb-1">
@@ -234,7 +268,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8"class="text-center py-4 text-muted">No price comparisons captured yet.</td>
+                                    <td colspan="9" class="text-center py-4 text-muted">No price comparisons captured yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>

@@ -112,6 +112,13 @@ Schedule::command('price-snapshots:prune')
     ->appendOutputTo(storage_path('logs/price-snapshots-prune.log'))
     ->onFailure($onScheduleFailure('price-snapshots:prune'));
 
+// Market Research: compute and cache demand velocity / trend / score from the price snapshots
+Schedule::command('market-metrics:compute')
+    ->dailyAt('05:00')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/market-metrics.log'))
+    ->onFailure($onScheduleFailure('market-metrics:compute'));
+
 // Backup Settings page (backup_settings table) toggles all three below.
 $backupScheduleEnabled = fn () => BackupSetting::current()->schedule_enabled;
 
