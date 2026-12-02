@@ -45,7 +45,7 @@
         <div class="card">
             <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div>
-                    <h5 class="mb-1">{{ $product->name }}</h5>
+                    <h5 class="mb-1"><a href="{{ route('products.show', $product->id) }}">{{ $product->name }}</a></h5>
                     <div class="text-muted fs-12">
                         {{ $product->sku }}
                         @if($product->brand) &middot; {{ $product->brand->name }} @endif
