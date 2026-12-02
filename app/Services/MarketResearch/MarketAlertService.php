@@ -147,10 +147,17 @@ class MarketAlertService
     private function largestDrop(Collection $snapshots, Carbon $latestRun, float $thresholdPct): ?array
     {
         $largest = null;
+        $run = $latestRun->format('Y-m-d H:i:s'); // plain rows: captured_at is the stored string
 
         foreach ($snapshots->whereNotNull('channel_item_id')->groupBy('channel_item_id') as $readings) {
-            $current = $readings->first(fn ($r) => $r->captured_at->equalTo($latestRun));
-            $previous = $readings->filter(fn ($r) => $r->captured_at < $latestRun)->sortByDesc('captured_at')->first();
+            $current = $previous = null;
+            foreach ($readings as $reading) {
+                if ($reading->captured_at === $run) {
+                    $current = $reading;
+                } elseif ($reading->captured_at < $run && (!$previous || $reading->captured_at > $previous->captured_at)) {
+                    $previous = $reading;
+                }
+            }
 
             if (!$current || !$previous || $current->currency !== $previous->currency) {
                 continue;
@@ -195,9 +202,11 @@ class MarketAlertService
     private function snapshots(array $productIds, Carbon $now): Collection
     {
         // Reaches back further than the freshness limit so the oldest fresh run still has a predecessor.
+        // toBase(): this can be tens of thousands of rows per chunk, and building models made the check minutes long.
         return ProductPriceSnapshot::query()
             ->whereIn('product_id', $productIds)
             ->where('captured_at', '>=', $now->copy()->subDays(self::MAX_DATA_AGE_DAYS * 2))
+            ->toBase()
             ->get(['product_id', 'competitor_seller', 'channel_item_id', 'price', 'currency', 'captured_at'])
             ->groupBy('product_id');
     }

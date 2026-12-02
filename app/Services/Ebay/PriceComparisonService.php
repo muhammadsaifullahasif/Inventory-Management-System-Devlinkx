@@ -2,6 +2,7 @@
 
 namespace App\Services\Ebay;
 
+use App\Exceptions\EbayRateLimitException;
 use App\Models\Product;
 use App\Models\ProductPriceComparison;
 use App\Models\ProductPriceSnapshot;
@@ -55,7 +56,6 @@ class PriceComparisonService
         }
 
         $this->storeComparisons($product, $topSellers);
-        $product->forceFill(['price_last_compared_at' => now()])->save();
 
         return count($topSellers);
     }
@@ -116,6 +116,10 @@ class PriceComparisonService
 
             try {
                 $details = $this->browseClient->getItem($itemId);
+            } catch (EbayRateLimitException $e) {
+                // Keep the search prices; the remaining sold counts stay unknown (NULL), not zero.
+                $calls++;
+                break;
             } catch (\Throwable $e) {
                 Log::channel('ebay-price-comparison')->warning('Sold-count lookup failed', ['item_id' => $itemId, 'error' => $e->getMessage()]);
                 $details = null;
@@ -238,6 +242,11 @@ class PriceComparisonService
                 continue;
             }
 
+            // A listing without a price would be stored as $0.00 and distort the history and statistics.
+            if ((float) ($item['price']['value'] ?? 0) <= 0) {
+                continue;
+            }
+
             // Skip our own listings — this is a competitor comparison, not a self-listing
             if (in_array(strtolower($seller), $ourUsernames, true)) {
                 continue;
@@ -300,6 +309,9 @@ class PriceComparisonService
                     'captured_at' => $now,
                 ]);
             }
+
+            // Same transaction: a run is either fully recorded and marked compared, or not at all.
+            $product->forceFill(['price_last_compared_at' => $now])->save();
         });
     }
 }

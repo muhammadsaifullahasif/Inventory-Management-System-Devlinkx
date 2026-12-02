@@ -8,6 +8,7 @@ use App\Models\ProductPriceSnapshot;
 use App\Services\MarketResearch\DemandMetrics;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Computes the cached demand metrics (velocity, trend, demand score) for every product that has
@@ -48,44 +49,47 @@ class ComputeMarketMetrics extends Command
                 ->get(['product_id', 'channel_item_id', 'price', 'sold_quantity', 'captured_at'])
                 ->groupBy('product_id');
 
-            foreach ($chunk as $productId) {
-                $listings = ($snapshots[$productId] ?? collect())
-                    ->groupBy('channel_item_id')
-                    ->map(fn ($rows) => $rows->map(fn ($row) => [
-                        'captured_at' => $row->captured_at, // Carbon: an exact instant, whatever the app time zone is
-                        'sold_quantity' => $row->sold_quantity,
-                        'price' => $row->price,
-                    ])->all())
-                    ->all();
+            // One commit per chunk instead of one per row.
+            DB::transaction(function () use ($chunk, $snapshots, $metrics, $now, &$done) {
+                foreach ($chunk as $productId) {
+                    $listings = ($snapshots[$productId] ?? collect())
+                        ->groupBy('channel_item_id')
+                        ->map(fn ($rows) => $rows->map(fn ($row) => [
+                            'captured_at' => $row->captured_at, // Carbon: an exact instant, whatever the app time zone is
+                            'sold_quantity' => $row->sold_quantity,
+                            'price' => $row->price,
+                        ])->all())
+                        ->all();
 
-                $result = $metrics->forProduct($listings, $now);
+                    $result = $metrics->forProduct($listings, $now);
 
-                ProductMarketMetric::updateOrCreate(['product_id' => $productId], [
-                    'units_per_day_7d' => $result['units_per_day_7d'],
-                    'units_per_day_30d' => $result['units_per_day_30d'],
-                    'units_30d' => $result['units_30d'],
-                    'trend' => $result['trend'],
-                    'trend_recent_units' => $result['trend_recent_units'],
-                    'trend_earlier_units' => $result['trend_earlier_units'],
-                    'price_volatility_pct' => $result['price_volatility_pct'],
-                    'demand_score' => $result['demand_score'],
-                    // Carbon 3 builds timestamps in UTC; store in the app time zone like every other date.
-                    'last_sale_at' => $result['last_sale_at'] !== null
-                        ? Carbon::createFromTimestamp($result['last_sale_at'], config('app.timezone'))
-                        : null,
-                    'listings_tracked' => $result['listings_tracked'],
-                    'computed_at' => $now,
-                ]);
+                    ProductMarketMetric::updateOrCreate(['product_id' => $productId], [
+                        'units_per_day_7d' => $result['units_per_day_7d'],
+                        'units_per_day_30d' => $result['units_per_day_30d'],
+                        'units_30d' => $result['units_30d'],
+                        'trend' => $result['trend'],
+                        'trend_recent_units' => $result['trend_recent_units'],
+                        'trend_earlier_units' => $result['trend_earlier_units'],
+                        'price_volatility_pct' => $result['price_volatility_pct'],
+                        'demand_score' => $result['demand_score'],
+                        // Carbon 3 builds timestamps in UTC; store in the app time zone like every other date.
+                        'last_sale_at' => $result['last_sale_at'] !== null
+                            ? Carbon::createFromTimestamp($result['last_sale_at'], config('app.timezone'))
+                            : null,
+                        'listings_tracked' => $result['listings_tracked'],
+                        'computed_at' => $now,
+                    ]);
 
-                // Daily history for the week-over-week demand alert.
-                if ($result['demand_score'] !== null) {
-                    ProductDemandScore::updateOrCreate(
-                        ['product_id' => $productId, 'recorded_on' => $now->toDateString()],
-                        ['score' => $result['demand_score']]
-                    );
+                    // Daily history for the week-over-week demand alert.
+                    if ($result['demand_score'] !== null) {
+                        ProductDemandScore::updateOrCreate(
+                            ['product_id' => $productId, 'recorded_on' => $now->toDateString()],
+                            ['score' => $result['demand_score']]
+                        );
+                    }
+                    $done++;
                 }
-                $done++;
-            }
+            });
         }
 
         $this->info('[' . $now->toDateTimeString() . "] Market metrics computed for {$done} product(s).");

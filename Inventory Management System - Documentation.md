@@ -60,8 +60,10 @@ Comprehensive **Laravel-based Inventory Management System** for e-commerce busin
 ### 8. Market Research Module *(entirely missing from original draft)*
 Automated **eBay competitor price comparison** for your catalog.
 - Pulls competitor listings/prices per SKU via eBay's Browse API (`EbayBrowseClient`, `PriceComparisonService`)
-- `ProductPriceComparison` model, `CompareProductPriceJob`, console command `price-comparison:run` (scheduled hourly, rotates oldest-compared-first, `--limit=50`)
-- UI: `MarketResearchController` — filterable/sortable comparison table + Excel export, at `/market-research`
+- `ProductPriceComparison` model, `CompareProductPriceJob`, console command `price-comparison:run` (scheduled hourly, rotates oldest-compared-first, `--limit=25`)
+- Price history, price statistics, margin estimates, demand velocity / trend / score, alerts
+- UI: `MarketResearchController` — filterable/sortable comparison table, product detail page with charts, Excel exports, at `/market-research`
+- Full reference (formulas, settings, permissions, schedules, limitations): [docs/market-research.md](docs/market-research.md)
 
 ### 9. User, Role & Permission Management *(entirely missing from original draft)*
 Full RBAC built on **Spatie Laravel Permission**, not just data models:
@@ -157,7 +159,7 @@ Sync Finance Transactions (fees/labels/ads, hourly) → Reconcile against Orders
 ```
 price-comparison:run (hourly, oldest-first) → PriceComparisonService → eBay Browse API
      ↓
-ProductPriceComparison records → /market-research review table → Excel export
+ProductPriceComparison (latest) + ProductPriceSnapshot (history) → daily metrics + hourly alerts → /market-research → Excel export
 ```
 
 **Accounting Flow:**
@@ -177,7 +179,7 @@ Customer Order → Ship (COGS entry) → Record Revenue → Reconcile
 | `ebay:sync-listings` | Import eBay listings as products |
 | `ebay:refresh-tokens` | Refresh eBay OAuth tokens (every 30 min) |
 | `ebay:sync-finances` | Sync eBay finance transactions (hourly) |
-| `price-comparison:run` | Market Research price comparison (hourly, `--limit=50`) |
+| `price-comparison:run` | Market Research price comparison (hourly, `--limit=25`; other Market Research commands in [docs/market-research.md](docs/market-research.md)) |
 | `check:delivery-status` | Check shipment delivery status (every 2h) |
 | `shipping:refresh-tokens` | Refresh FedEx tokens (every 30 min) |
 | `queue:release-stale` | Release stuck queue jobs (every 5 min) |

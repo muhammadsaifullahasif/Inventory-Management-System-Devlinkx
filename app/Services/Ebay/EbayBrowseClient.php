@@ -2,6 +2,8 @@
 
 namespace App\Services\Ebay;
 
+use App\Exceptions\EbayRateLimitException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -32,7 +34,8 @@ class EbayBrowseClient
             ]);
 
         if ($response->failed()) {
-            Log::channel('ebay-price-comparison')->warning('eBay search failed', ['body' => $response->body()]);
+            Log::channel('ebay-price-comparison')->warning('eBay search failed', ['status' => $response->status(), 'body' => $response->body()]);
+            $this->throwIfRateLimited($response);
             return [];
         }
 
@@ -59,6 +62,7 @@ class EbayBrowseClient
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
+            $this->throwIfRateLimited($response);
             return null;
         }
 
@@ -89,10 +93,18 @@ class EbayBrowseClient
             ]);
 
         if ($response->failed()) {
-            Log::channel('ebay-price-comparison')->warning('eBay image search failed', ['body' => $response->body()]);
+            Log::channel('ebay-price-comparison')->warning('eBay image search failed', ['status' => $response->status(), 'body' => $response->body()]);
+            $this->throwIfRateLimited($response);
             return [];
         }
 
         return $response->json('itemSummaries', []);
+    }
+
+    private function throwIfRateLimited(Response $response): void
+    {
+        if ($response->status() === 429) {
+            throw new EbayRateLimitException('eBay Browse API rate limit reached.');
+        }
     }
 }
