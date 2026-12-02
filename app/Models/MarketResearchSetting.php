@@ -19,6 +19,16 @@ class MarketResearchSetting extends Model
         'fixed_fee_per_order',
         'default_shipping_cost',
         'tax_pct',
+        'alert_competitor_cheaper_enabled',
+        'alert_competitor_cheaper_pct',
+        'alert_price_drop_enabled',
+        'alert_price_drop_pct',
+        'alert_demand_drop_enabled',
+        'alert_demand_drop_points',
+        'alert_low_margin_enabled',
+        'alert_min_margin_pct',
+        'alert_cooldown_hours',
+        'alert_email_enabled',
     ];
 
     protected $casts = [
@@ -27,6 +37,16 @@ class MarketResearchSetting extends Model
         'fixed_fee_per_order' => 'decimal:2',
         'default_shipping_cost' => 'decimal:2',
         'tax_pct' => 'decimal:2',
+        'alert_competitor_cheaper_enabled' => 'boolean',
+        'alert_competitor_cheaper_pct' => 'decimal:2',
+        'alert_price_drop_enabled' => 'boolean',
+        'alert_price_drop_pct' => 'decimal:2',
+        'alert_demand_drop_enabled' => 'boolean',
+        'alert_demand_drop_points' => 'integer',
+        'alert_low_margin_enabled' => 'boolean',
+        'alert_min_margin_pct' => 'decimal:2',
+        'alert_cooldown_hours' => 'integer',
+        'alert_email_enabled' => 'boolean',
     ];
 
     public static function current(): self
@@ -46,7 +66,23 @@ class MarketResearchSetting extends Model
             'fixed_fee_per_order' => '0.30',
             'default_shipping_cost' => '0.00',
             'tax_pct' => '0.00',
+            'alert_competitor_cheaper_enabled' => false,
+            'alert_competitor_cheaper_pct' => '5.00',
+            'alert_price_drop_enabled' => false,
+            'alert_price_drop_pct' => '10.00',
+            'alert_demand_drop_enabled' => false,
+            'alert_demand_drop_points' => 15,
+            'alert_low_margin_enabled' => false,
+            'alert_min_margin_pct' => '10.00',
+            'alert_cooldown_hours' => 72,
+            'alert_email_enabled' => false,
         ]);
+    }
+
+    public function hasEnabledAlerts(): bool
+    {
+        return $this->alert_competitor_cheaper_enabled || $this->alert_price_drop_enabled
+            || $this->alert_demand_drop_enabled || $this->alert_low_margin_enabled;
     }
 
     /** The plain numbers ProfitCalculator works with. */

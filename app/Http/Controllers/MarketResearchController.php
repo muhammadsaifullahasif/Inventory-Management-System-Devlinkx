@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\ReportExport;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\MarketResearchAlert;
 use App\Models\Product;
 use App\Models\Rack;
 use App\Models\SalesChannel;
@@ -38,7 +39,7 @@ class MarketResearchController extends Controller
     public function __construct()
     {
         $this->middleware(PermissionMiddleware::using('view market-research'), ['only' => ['index', 'show']]);
-        $this->middleware(PermissionMiddleware::using('export market-research'), ['only' => ['export']]);
+        $this->middleware(PermissionMiddleware::using('export market-research'), ['only' => ['export', 'exportHistory']]);
     }
 
     public function index(Request $request, ProductMarketSummary $summary, ProductCostResolver $costResolver)
@@ -70,6 +71,13 @@ class MarketResearchController extends Controller
                 'demand' => ProductMarketMetric::query()
                     ->whereIn('product_id', $products->getCollection()->pluck('id'))->get()->keyBy('product_id'),
                 'demandWeights' => config('market_research.demand.weights'),
+                'recentAlerts' => MarketResearchAlert::query()
+                    ->whereHas('product', fn ($q) => $q->where('delete_status', '0'))
+                    ->with('product:id,name')
+                    ->orderByDesc('triggered_at')
+                    ->orderByDesc('id')
+                    ->limit(10)
+                    ->get(),
                 'categoryIds' => array_filter((array) $request->get('category_id', [])),
                 'brandIds' => array_filter((array) $request->get('brand_id', [])),
             ],
@@ -114,6 +122,48 @@ class MarketResearchController extends Controller
         ]);
     }
 
+    /** Every stored reading for one product; ?range=7|30|90 limits it, otherwise all retained history. */
+    public function exportHistory(Request $request, Product $product)
+    {
+        abort_if((string) $product->delete_status === '1', 404);
+
+        $range = (int) $request->query('range');
+
+        $data = ProductPriceSnapshot::query()
+            ->where('product_id', $product->id)
+            ->when(in_array($range, ProductMarketHistory::RANGES, true), fn ($q) => $q->where('captured_at', '>=', now()->startOfDay()->subDays($range - 1)))
+            ->orderByDesc('captured_at')
+            ->orderBy('rank')
+            ->get()
+            ->map(fn (ProductPriceSnapshot $row) => [
+                'product_name' => $product->name,
+                // Pre-formatted: ReportExport's 'date' format would drop the time of day.
+                'captured_at' => $row->captured_at->format('Y-m-d H:i'),
+                'rank' => $row->rank,
+                'competitor_seller' => $row->competitor_seller,
+                'competitor_price' => $row->price,
+                'currency' => $row->currency,
+                'sold_quantity' => $row->sold_quantity ?? 'not reported',
+                'channel_item_id' => $row->channel_item_id,
+            ])->all();
+
+        $columns = [
+            'product_name' => ['label' => 'Product'],
+            'captured_at' => ['label' => 'Captured At'],
+            'rank' => ['label' => 'Rank'],
+            'competitor_seller' => ['label' => 'Competitor'],
+            'competitor_price' => ['label' => 'Competitor Price', 'format' => 'currency'],
+            'currency' => ['label' => 'Currency'],
+            'sold_quantity' => ['label' => 'Units sold (est.)'],
+            'channel_item_id' => ['label' => 'Item ID'],
+        ];
+
+        return Excel::download(
+            new ReportExport($data, $columns, array_keys($columns), 'Market Research History'),
+            'market-research-history_' . $product->id . '_' . now()->format('Y-m-d_His') . '.xlsx'
+        );
+    }
+
     public function export(Request $request)
     {
         set_time_limit(300);
@@ -121,7 +171,9 @@ class MarketResearchController extends Controller
 
         $rows = $this->buildQuery($request)->get();
 
-        $data = $rows->map(fn ($row) => [
+        $market = $this->marketColumns($rows->pluck('product_id')->unique()->values()->all());
+
+        $data = $rows->map(fn ($row) => $market[$row->product_id] + [
             'product_name' => $row->name,
             'our_price' => $row->price,
             'competitor_seller' => $row->competitor_seller,
@@ -140,11 +192,51 @@ class MarketResearchController extends Controller
             'items_sold_last_month' => ['label' => 'Units Sold'],
             'rank' => ['label' => 'Rank'],
             'captured_at' => ['label' => 'Captured At', 'format' => 'date'],
+            // Product-level figures, repeated on each of the product's competitor rows.
+            'median_price' => ['label' => 'Median Price', 'format' => 'currency'],
+            'position' => ['label' => 'Our Position'],
+            'margin_pct' => ['label' => 'Margin % (at our price)', 'format' => 'decimal'],
+            'velocity_7d' => ['label' => 'Units/Day 7d (est.)', 'format' => 'decimal'],
+            'velocity_30d' => ['label' => 'Units/Day 30d (est.)', 'format' => 'decimal'],
+            'trend' => ['label' => 'Trend'],
+            'demand_score' => ['label' => 'Demand Score'],
         ];
 
         $export = new ReportExport($data, $columns, array_keys($columns), 'Market Research');
 
         return Excel::download($export, 'market-research_' . date('Y-m-d_His') . '.xlsx');
+    }
+
+    /** @return array<int, array> product id => the market columns of the export */
+    private function marketColumns(array $productIds): array
+    {
+        $summary = app(ProductMarketSummary::class);
+        $profitSettings = MarketResearchSetting::current()->toCalculatorSettings();
+        $unknown = 'Not enough history yet';
+        $columns = [];
+
+        foreach (array_chunk($productIds, 500) as $chunk) {
+            $costs = app(ProductCostResolver::class)->forProducts($chunk);
+            $metrics = ProductMarketMetric::query()->whereIn('product_id', $chunk)->get()->keyBy('product_id');
+
+            foreach (Product::query()->with('priceComparisons')->whereIn('id', $chunk)->get() as $product) {
+                $result = $summary->forProduct($product, $costs[$product->id] ?? null, $profitSettings);
+                $margin = $result['margin']['current'];
+                $metric = $metrics[$product->id] ?? null;
+
+                $columns[$product->id] = [
+                    'median_price' => $result['stats']['median'],
+                    'position' => $result['position'] ? ucfirst($result['position']) . ' median' : null,
+                    'margin_pct' => $margin['cost_known'] ? $margin['margin_pct'] : 'Cost unknown',
+                    'velocity_7d' => $metric?->units_per_day_7d ?? $unknown,
+                    'velocity_30d' => $metric?->units_per_day_30d ?? $unknown,
+                    'trend' => $metric?->trend ? ucfirst($metric->trend) : 'No trend yet',
+                    'demand_score' => $metric?->demand_score ?? $unknown,
+                ];
+            }
+        }
+
+        return $columns;
     }
 
     private function buildQuery(Request $request)

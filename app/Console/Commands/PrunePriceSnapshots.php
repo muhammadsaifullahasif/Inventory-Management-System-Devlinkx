@@ -2,12 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Models\MarketResearchAlert;
+use App\Models\ProductDemandScore;
 use App\Models\ProductPriceSnapshot;
 use Illuminate\Console\Command;
 
 /**
  * Keeps product_price_snapshots (Market Research history) from growing forever.
- * Only rows captured before the cutoff are removed; nothing else is touched.
+ * Also trims demand score history and alerts. Only rows older than the cutoff are removed.
  */
 class PrunePriceSnapshots extends Command
 {
@@ -41,6 +43,10 @@ class PrunePriceSnapshots extends Command
             do {
                 $deleted = $query()->limit(self::CHUNK)->delete();
             } while ($deleted === self::CHUNK);
+
+            // The other Market Research history tables follow the same retention window.
+            ProductDemandScore::query()->where('recorded_on', '<', $cutoff->toDateString())->delete();
+            MarketResearchAlert::query()->where('triggered_at', '<', $cutoff)->delete();
         }
 
         $this->info('[' . now()->toDateTimeString() . '] ' . ($this->option('dry-run') ? 'Would delete' : 'Deleted')

@@ -12,7 +12,13 @@
                 <li class="breadcrumb-item">{{ \Illuminate\Support\Str::limit($product->name, 40) }}</li>
             </ul>
         </div>
-        <div class="page-header-right ms-auto">
+        <div class="page-header-right ms-auto d-flex gap-2">
+            @can('export market-research')
+                <a href="{{ route('market-research.export-history', ['product' => $product->id, 'range' => $range]) }}" class="btn btn-success btn-sm">
+                    <i class="feather-download me-2"></i>Export last {{ $range }} days
+                </a>
+                <a href="{{ route('market-research.export-history', $product) }}" class="btn btn-light-brand btn-sm">Export all history</a>
+            @endcan
             <a href="{{ route('market-research.index') }}" class="btn btn-light-brand btn-sm">
                 <i class="feather-arrow-left me-2"></i>Back to list
             </a>

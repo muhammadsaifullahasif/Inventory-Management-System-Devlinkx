@@ -111,6 +111,33 @@
         </div>
     </div>
 
+    <!-- Recent alerts -->
+    @if($recentAlerts->isNotEmpty())
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h5 class="card-title"><i class="feather-bell me-2"></i>Recent alerts</h5>
+                    <a href="javascript:void(0);" class="avatar-text avatar-md text-primary" data-bs-toggle="collapse" data-bs-target="#alertsCollapse">
+                        <i class="feather-minus toggle-icon"></i>
+                    </a>
+                </div>
+                <div class="collapse show" id="alertsCollapse">
+                    <div class="card-body p-0">
+                        <ul class="list-group list-group-flush">
+                            @foreach($recentAlerts as $alert)
+                                <li class="list-group-item d-flex flex-wrap align-items-center gap-2 fs-12">
+                                    <span class="badge bg-soft-warning text-warning">{{ \App\Models\MarketResearchAlert::LABELS[$alert->rule] ?? $alert->rule }}</span>
+                                    <a href="{{ route('market-research.show', $alert->product_id) }}" class="flex-grow-1 text-dark text-decoration-none">{{ $alert->message }}</a>
+                                    <span class="text-muted fs-11">{{ $alert->triggered_at->format('M d, Y H:i') }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <!-- Market Research Table -->
     <div class="col-12">
         <div class="card">

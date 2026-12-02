@@ -50,6 +50,9 @@ class PriceSnapshotTest extends TestCase
 
         // The real migration, so the schema under test is the shipped one.
         (require database_path('migrations/2026_12_02_100000_create_product_price_snapshots_table.php'))->up();
+        // The prune command also trims these.
+        (require database_path('migrations/2026_12_02_130100_create_product_demand_scores_table.php'))->up();
+        (require database_path('migrations/2026_12_02_130200_create_market_research_alerts_table.php'))->up();
     }
 
     private function product(): Product

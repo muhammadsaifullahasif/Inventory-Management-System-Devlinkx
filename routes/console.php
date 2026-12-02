@@ -121,6 +121,14 @@ Schedule::command('market-metrics:compute')
     ->appendOutputTo(storage_path('logs/market-metrics.log'))
     ->onFailure($onScheduleFailure('market-metrics:compute'));
 
+// Market Research: raise alerts from stored data. Hourly, so a price drop is seen before the next
+// comparison replaces it; does nothing until a rule is enabled in Settings > Market Research.
+Schedule::command('market-alerts:check')
+    ->hourlyAt(45)
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/market-alerts.log'))
+    ->onFailure($onScheduleFailure('market-alerts:check'));
+
 // Backup Settings page (backup_settings table) toggles all three below.
 $backupScheduleEnabled = fn () => BackupSetting::current()->schedule_enabled;
 

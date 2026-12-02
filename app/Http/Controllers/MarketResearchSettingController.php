@@ -31,6 +31,16 @@ class MarketResearchSettingController extends Controller
             'fixed_fee_per_order' => ['required', 'numeric', 'min:0', 'max:999'],
             'default_shipping_cost' => ['required', 'numeric', 'min:0', 'max:9999'],
             'tax_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+            'alert_competitor_cheaper_enabled' => ['sometimes', 'boolean'],
+            'alert_competitor_cheaper_pct' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
+            'alert_price_drop_enabled' => ['sometimes', 'boolean'],
+            'alert_price_drop_pct' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100'],
+            'alert_demand_drop_enabled' => ['sometimes', 'boolean'],
+            'alert_demand_drop_points' => ['sometimes', 'required', 'integer', 'min:0', 'max:100'],
+            'alert_low_margin_enabled' => ['sometimes', 'boolean'],
+            'alert_min_margin_pct' => ['sometimes', 'required', 'numeric', 'min:-100', 'max:100'],
+            'alert_cooldown_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:2160'],
+            'alert_email_enabled' => ['sometimes', 'boolean'],
         ]);
 
         ($row = MarketResearchSetting::query()->first() ?? new MarketResearchSetting())->fill($data)->save();

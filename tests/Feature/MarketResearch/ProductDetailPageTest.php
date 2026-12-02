@@ -60,6 +60,7 @@ class ProductDetailPageTest extends TestCase
         (require database_path('migrations/2026_12_02_100000_create_product_price_snapshots_table.php'))->up();
         (require database_path('migrations/2026_12_02_110000_create_market_research_settings_table.php'))->up();
         (require database_path('migrations/2026_12_02_120000_create_product_market_metrics_table.php'))->up();
+        (require database_path('migrations/2026_12_02_130200_create_market_research_alerts_table.php'))->up();
 
         Carbon::setTestNow('2026-06-30 12:00:00');
 

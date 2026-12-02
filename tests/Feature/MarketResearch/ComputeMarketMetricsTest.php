@@ -28,6 +28,7 @@ class ComputeMarketMetricsTest extends TestCase
         });
         (require database_path('migrations/2026_12_02_100000_create_product_price_snapshots_table.php'))->up();
         (require database_path('migrations/2026_12_02_120000_create_product_market_metrics_table.php'))->up();
+        (require database_path('migrations/2026_12_02_130100_create_product_demand_scores_table.php'))->up();
 
         Carbon::setTestNow('2026-06-30 12:00:00');
     }

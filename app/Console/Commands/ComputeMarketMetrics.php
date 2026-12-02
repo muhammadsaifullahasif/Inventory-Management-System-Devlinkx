@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ProductDemandScore;
 use App\Models\ProductMarketMetric;
 use App\Models\ProductPriceSnapshot;
 use App\Services\MarketResearch\DemandMetrics;
@@ -75,6 +76,14 @@ class ComputeMarketMetrics extends Command
                     'listings_tracked' => $result['listings_tracked'],
                     'computed_at' => $now,
                 ]);
+
+                // Daily history for the week-over-week demand alert.
+                if ($result['demand_score'] !== null) {
+                    ProductDemandScore::updateOrCreate(
+                        ['product_id' => $productId, 'recorded_on' => $now->toDateString()],
+                        ['score' => $result['demand_score']]
+                    );
+                }
                 $done++;
             }
         }
