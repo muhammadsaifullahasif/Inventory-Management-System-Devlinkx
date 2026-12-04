@@ -20,7 +20,7 @@ class CompareProductPriceJob implements ShouldQueue, ShouldBeUnique
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $tries = 3;
-    public $timeout = 120;
+    public $timeout = 600; // up to 5 searches and 120 item lookups per product
     public $backoff = 60;
     public $uniqueFor = 3600; // one queued comparison per product; a backlog cannot record the same product twice
 

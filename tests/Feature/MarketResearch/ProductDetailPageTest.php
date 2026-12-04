@@ -51,6 +51,7 @@ class ProductDetailPageTest extends TestCase
             $t->timestamp('captured_at');
             $t->timestamps();
         });
+        (require database_path('migrations/2026_12_04_110000_add_listing_details_to_product_price_comparisons_table.php'))->up();
         Schema::create('product_stocks', function (Blueprint $t) {
             $t->id();
             $t->unsignedBigInteger('product_id');

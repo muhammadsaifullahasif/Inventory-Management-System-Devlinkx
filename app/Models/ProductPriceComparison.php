@@ -16,6 +16,14 @@ class ProductPriceComparison extends Model
         'listing_url',
         'rank',
         'captured_at',
+        'listing_title',
+        'image_url',
+        'item_condition',
+        'shipping_cost',
+        'seller_feedback_pct',
+        'seller_feedback_score',
+        'item_location',
+        'available_quantity',
     ];
 
     protected $casts = [

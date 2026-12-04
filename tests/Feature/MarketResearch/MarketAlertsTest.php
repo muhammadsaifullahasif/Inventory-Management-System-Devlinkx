@@ -60,6 +60,7 @@ class MarketAlertsTest extends TestCase
             $t->timestamp('captured_at');
             $t->timestamps();
         });
+        (require database_path('migrations/2026_12_04_110000_add_listing_details_to_product_price_comparisons_table.php'))->up();
         Schema::create('product_stocks', function (Blueprint $t) {
             $t->id();
             $t->unsignedBigInteger('product_id');
@@ -268,7 +269,7 @@ class MarketAlertsTest extends TestCase
             $this->assertSame([
                 'Product', 'Our Price', 'Competitor', 'Competitor Price', 'Units Sold', 'Rank', 'Captured At',
                 'Median Price', 'Our Position', 'Margin % (at our price)', 'Units/Day 7d (est.)',
-                'Units/Day 30d (est.)', 'Trend', 'Demand Score',
+                'Units/Day 30d (est.)', 'Trend', 'Demand Score', 'Listing Title', 'Condition', 'Shipping Cost', 'Listing URL',
             ], $export->headings());
 
             $row = $export->array()[0];

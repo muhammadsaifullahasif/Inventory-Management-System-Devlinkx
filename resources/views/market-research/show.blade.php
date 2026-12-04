@@ -185,14 +185,37 @@
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th>Rank</th><th>Seller</th><th>Price</th><th>Units sold (est.)</th><th>Captured</th><th>Listing</th>
+                                <th>Rank</th><th>Product</th><th>Seller</th><th>Price</th><th>Units sold (est.)</th><th>Captured</th><th>Listing</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($product->priceComparisons as $comparison)
                                 <tr>
                                     <td>{{ $comparison->rank }}</td>
-                                    <td>{{ $comparison->competitor_seller }}</td>
+                                    <td style="min-width: 280px;">
+                                        <div class="d-flex gap-2">
+                                            @if($comparison->image_url && preg_match('#^https?://#i', $comparison->image_url))
+                                                <img src="{{ $comparison->image_url }}" alt="" width="56" height="56" class="rounded" style="object-fit: cover;" loading="lazy" referrerpolicy="no-referrer">
+                                            @endif
+                                            <div>
+                                                <div class="fs-12 fw-semibold text-wrap">{{ $comparison->listing_title ?? '-' }}</div>
+                                                <div class="text-muted fs-11">
+                                                    {{ implode(' · ', array_filter([
+                                                        $comparison->item_condition,
+                                                        $comparison->shipping_cost === null ? null : ((float) $comparison->shipping_cost > 0 ? 'Shipping $' . number_format($comparison->shipping_cost, 2) : 'Free shipping'),
+                                                        $comparison->available_quantity === null ? null : $comparison->available_quantity . ' available',
+                                                        $comparison->item_location,
+                                                    ])) }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {{ $comparison->competitor_seller }}
+                                        @if($comparison->seller_feedback_pct !== null)
+                                            <div class="text-muted fs-11">{{ (float) $comparison->seller_feedback_pct }}% positive{{ $comparison->seller_feedback_score === null ? '' : ' (' . number_format($comparison->seller_feedback_score) . ')' }}</div>
+                                        @endif
+                                    </td>
                                     <td>${{ number_format($comparison->competitor_price, 2) }} <span class="text-muted fs-11">{{ $comparison->currency }}</span></td>
                                     <td>{{ $soldByRank[$comparison->rank] ?? 'not reported' }}</td>
                                     <td>{{ $comparison->captured_at ? $comparison->captured_at->format('M d, Y H:i') : '-' }}</td>
@@ -205,7 +228,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="text-center py-4 text-muted">No competitor prices captured yet for this product.</td></tr>
+                                <tr><td colspan="7" class="text-center py-4 text-muted">No competitor prices captured yet for this product.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

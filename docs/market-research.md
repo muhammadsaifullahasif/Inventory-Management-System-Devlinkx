@@ -4,10 +4,30 @@ Compares our products with competitor listings from eBay's official Browse API a
 
 ## How data is collected
 
-1. `price-comparison:run --limit=25` runs hourly and queues one job per product, never-compared and oldest-compared first.
-2. Each job searches eBay (by image when the product has one, otherwise by name and tags), excludes our own seller accounts, and keeps up to 4 competitor sellers ranked by estimated units sold.
-3. Search results carry no sold count, so up to 4 listings per product are looked up one by one, within an hourly budget of 100 lookups.
-4. The latest run replaces the product's rows in `product_price_comparisons`. Every run also appends to `product_price_snapshots`.
+1. `price-comparison:run --limit=8` runs hourly and queues one job per product, never-compared and oldest-compared first.
+2. Each job decodes the product's SKU (see below) and searches eBay by that title, and by image when the product has one. Products whose SKU cannot be decoded are searched by name and tags.
+3. Our own seller accounts are excluded. For decoded SKUs, listings whose title does not match the model, part, years, side and single/pair are discarded.
+4. Search results carry no sold count, so every matching listing from the first page of results (60 per search) is looked up one by one, within an hourly budget of 160 lookups. A product that does not fit in what is left of the hour is deferred, not half ranked. The 4 listings with the most units sold are kept with their title, image, condition, shipping cost, seller feedback, location and available quantity; one seller may hold several places.
+5. The latest run replaces the product's rows in `product_price_comparisons`. Every run also appends to `product_price_snapshots`.
+
+## SKU mapper
+
+SKU layout: `BRAND-MODEL-YEARS-PART-SIDE`. `AD-Q3-1923-L-FL` is searched as "Audi Q3 2019-2023 Front Left Liner".
+
+- The codes are in the `sku_mappings` table, loaded by its migration from `database/data/sku_mappings.php` (from SKU-mapper-table.pdf). To add a code, insert a row into the table.
+- Years are `YYyy`: `1923` is 2019 to 2023.
+- A `P` before the brand code (and `PF` for Ford) means a pair or bundle.
+- Anything after the side (`KIT`, `LED`, `14thG`) is not searched.
+- `RB` and `RBP` (rotors and pads) are not in the PDF; they were read from existing product names.
+- `OEM-...`, `NS-...` and SKUs with unknown codes fall back to the name and tag search.
+
+Check what each product will be searched as, without calling eBay:
+
+```
+php artisan market-research:sku-preview            # coverage and samples
+php artisan market-research:sku-preview --unmapped # SKUs that cannot be decoded
+php artisan market-research:sku-preview AD-Q3-1923-L-FL
+```
 
 ## What each figure means
 
@@ -64,6 +84,7 @@ Times are in the app time zone (`config/app.php`).
 |---|---|---|
 | `price-comparison:run --limit=25` | hourly | Queue comparisons |
 | `market-alerts:check` | hourly at :45 | Raise alerts from stored data |
+| `market-research:sku-preview` | manual | Show how SKUs decode |
 | `price-snapshots:prune` | daily 04:30 | Delete snapshots, scores and alerts past retention |
 | `market-metrics:compute` | daily 05:00 | Velocity, trend, score and score history |
 | `price-comparison:probe-item {item_id}` | manual | Check whether eBay reports a sold count for an item |
@@ -74,8 +95,8 @@ Times are in the app time zone (`config/app.php`).
 |---|---|
 | `MARKET_RESEARCH_SNAPSHOT_RETENTION_DAYS` | 400 (minimum 30) |
 | `MARKET_RESEARCH_SOLD_LOOKUP` | true |
-| `MARKET_RESEARCH_SOLD_LOOKUPS_PER_PRODUCT` | 4 |
-| `MARKET_RESEARCH_SOLD_LOOKUPS_PER_HOUR` | 100 |
+| `MARKET_RESEARCH_SOLD_LOOKUPS_PER_PRODUCT` | 120 |
+| `MARKET_RESEARCH_SOLD_LOOKUPS_PER_HOUR` | 160 |
 
 Keep the `--limit` of `price-comparison:run` at or below lookups per hour / lookups per product.
 
@@ -92,9 +113,11 @@ Messages go to the `ebay-price-comparison` log channel.
 
 - Sold counts are eBay's estimates. Velocity and score are estimates built on them.
 - History starts when recording started. The demand alert needs at least 7 days of saved scores.
-- **Cadence depends on catalogue size:** 25 products an hour is about 600 a day. Above roughly 4,200 products, a product is read less than once a week and 7-day velocity will usually be empty.
-- A product whose search returns no competitors is not marked as compared, so it is retried first every hour. Many such products slow down the rotation.
-- Only the top 4 sellers of each run are recorded, so a listing can drop in and out of the history.
+- **Cadence depends on catalogue size:** The lookup budget is about 3,800 a day. At 30 to 60 matching listings per product that is roughly 60 to 130 products a day, so with 1,000 products each is read every 8 to 16 days and 7-day velocity will usually be empty. A higher eBay API quota would allow a higher rate.
+- A product with no competitors found goes to the back of the queue. If eBay returned listings but none matched its SKU, its latest rows are removed (history stays).
+- Matching reads listing titles only. A wrongly titled listing can slip through or be rejected.
+- Only the first page of each search is read, so a best seller on a later page is missed. At most 120 listings per product are looked up.
+- Only the top 4 listings of each run are recorded, so a listing can drop in and out of the history.
 - Prices are compared as numbers; there is no currency conversion. Searches are limited to eBay US.
 - Profit assumptions are global, not per sales channel.
 - The list page shows "0 sold" when eBay reported no count. The detail page shows "not reported".

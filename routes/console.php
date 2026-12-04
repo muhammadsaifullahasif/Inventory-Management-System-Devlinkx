@@ -99,9 +99,9 @@ Schedule::command('messages:prune')
     ->onFailure($onScheduleFailure('messages:prune'));
 
 // Market Research: refresh eBay competitor price comparisons hourly (rotates through catalog, oldest-compared first).
-// 25 products an hour x up to 4 sold-count lookups each = the 100 lookups an hour in
-// config/market_research.php (sold_lookup.calls_per_hour); raise both together.
-Schedule::command('price-comparison:run --limit=25')
+// Every matching listing gets a sold-count lookup, so config/market_research.php (sold_lookup.calls_per_hour)
+// decides how many of these 8 are ranked each hour; the rest are deferred to a later run.
+Schedule::command('price-comparison:run --limit=8')
     ->hourly()
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/price-comparison.log'))

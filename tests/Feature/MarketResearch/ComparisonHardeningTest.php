@@ -48,6 +48,7 @@ class ComparisonHardeningTest extends TestCase
             $t->timestamps();
             $t->unique(['product_id', 'rank']);
         });
+        (require database_path('migrations/2026_12_04_110000_add_listing_details_to_product_price_comparisons_table.php'))->up();
         (require database_path('migrations/2026_12_02_100000_create_product_price_snapshots_table.php'))->up();
 
         $api = $this->createMock(EbayApiClient::class);

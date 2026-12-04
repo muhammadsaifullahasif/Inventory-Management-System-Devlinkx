@@ -47,6 +47,7 @@ class PriceSnapshotTest extends TestCase
             $t->timestamps();
             $t->unique(['product_id', 'rank']);
         });
+        (require database_path('migrations/2026_12_04_110000_add_listing_details_to_product_price_comparisons_table.php'))->up();
 
         // The real migration, so the schema under test is the shipped one.
         (require database_path('migrations/2026_12_02_100000_create_product_price_snapshots_table.php'))->up();
@@ -154,7 +155,7 @@ class PriceSnapshotTest extends TestCase
     {
         return [
             $this->item('alpha', '10.00', null, 'A1'),
-            $this->item('alpha', '11.00', null, 'A2'),   // second listing of the same seller: not looked up
+            $this->item('alpha', '11.00', null, 'A2'),   // same seller, a different listing: ranked on its own
             $this->item('beta', '12.00', null, 'B1'),
             $this->item('gamma', '13.00', null, 'C1'),
         ];
@@ -165,13 +166,13 @@ class PriceSnapshotTest extends TestCase
         config(['market_research.sold_lookup' => ['enabled' => true, 'max_per_product' => 4, 'calls_per_hour' => 100]]);
         $product = $this->product();
 
-        $this->serviceWithItemLookups($this->searchResults(), ['A1' => 10, 'B1' => 40, 'C1' => 25], $calls)->compareProduct($product);
+        $this->serviceWithItemLookups($this->searchResults(), ['A1' => 10, 'A2' => 5, 'B1' => 40, 'C1' => 25], $calls)->compareProduct($product);
 
-        $this->assertSame(['A1', 'B1', 'C1'], $calls, 'one call per seller, in eBay result order');
+        $this->assertSame(['A1', 'A2', 'B1', 'C1'], $calls, 'every listing, in eBay result order');
 
         $snapshots = ProductPriceSnapshot::where('product_id', $product->id)->orderBy('rank')->get();
-        $this->assertSame(['beta', 'gamma', 'alpha'], $snapshots->pluck('competitor_seller')->all(), 'ranked by units sold');
-        $this->assertSame([40, 25, 10], $snapshots->pluck('sold_quantity')->all());
+        $this->assertSame(['beta', 'gamma', 'alpha', 'alpha'], $snapshots->pluck('competitor_seller')->all(), 'ranked by units sold');
+        $this->assertSame([40, 25, 10, 5], $snapshots->pluck('sold_quantity')->all());
         $this->assertSame(40, ProductPriceComparison::where('product_id', $product->id)->where('rank', 1)->value('items_sold_last_month'));
     }
 
@@ -183,10 +184,12 @@ class PriceSnapshotTest extends TestCase
         $this->serviceWithItemLookups($this->searchResults(), ['A1' => 10, 'B1' => 40, 'C1' => 25], $calls)->compareProduct($product);
         $this->assertCount(2, $calls, 'per product');
 
-        // 2 used above; an hourly budget of 3 leaves exactly one more call
+        // 2 used above; an hourly budget of 3 leaves one call, too few to rank this product: it waits
+        $snapshots = ProductPriceSnapshot::count();
         config(['market_research.sold_lookup' => ['enabled' => true, 'max_per_product' => 4, 'calls_per_hour' => 3]]);
         $this->serviceWithItemLookups($this->searchResults(), ['A1' => 10, 'B1' => 40, 'C1' => 25], $calls)->compareProduct($product);
-        $this->assertCount(1, $calls, 'per hour');
+        $this->assertCount(0, $calls, 'per hour');
+        $this->assertSame($snapshots, ProductPriceSnapshot::count(), 'nothing half ranked is stored');
     }
 
     public function test_the_hourly_counter_counts_only_real_calls(): void
@@ -210,7 +213,7 @@ class PriceSnapshotTest extends TestCase
 
         $count = $this->serviceWithItemLookups($this->searchResults(), ['B1' => 40], $calls)->compareProduct($product);
 
-        $this->assertSame(3, $count);
+        $this->assertSame(4, $count);
         $snapshots = ProductPriceSnapshot::where('product_id', $product->id)->get()->keyBy('competitor_seller');
         $this->assertSame(40, $snapshots['beta']->sold_quantity);
         $this->assertNull($snapshots['alpha']->sold_quantity, 'unknown, not 0');
@@ -229,6 +232,54 @@ class PriceSnapshotTest extends TestCase
         $withCounts = [$this->item('alpha', '10.00', 5, 'A1'), $this->item('beta', '12.00', 9, 'B1')];
         $this->serviceWithItemLookups($withCounts, [], $calls)->compareProduct($product);
         $this->assertSame([], $calls);
+    }
+
+    public function test_a_sku_product_keeps_the_best_selling_matching_listings_and_drops_wrong_ones(): void
+    {
+        config(['market_research.sold_lookup.enabled' => false]);
+        (require database_path('migrations/2026_12_04_100000_create_sku_mappings_table.php'))->up();
+        $product = Product::find(DB::table('products')->insertGetId(['name' => 'Liner', 'sku' => 'AD-Q3-1923-L-FL']));
+        $listing = fn (string $id, int $sold, string $title) => $this->item("seller{$id}", '20.00', $sold, $id) + ['title' => $title];
+
+        $this->service([
+            $listing('1', 5, 'Audi Q3 2019-2023 Front Left Fender Liner'),
+            $listing('2', 999, 'Audi Q5 2019-2023 Front Left Fender Liner'),
+            $listing('3', 50, 'Front Left Splash Shield for Audi Q3 19-23'),
+            $listing('4', 7, 'Audi Q3 2020 Front Driver Side Liner'),
+            $listing('5', 9, 'Audi Q3 2019-2023 Front Left Liner'),
+            $listing('6', 1, 'Audi Q3 2021-2023 Front Left Liner'),
+        ])->compareProduct($product);
+
+        $this->assertSame(['3', '5', '4', '1'], ProductPriceComparison::orderBy('rank')->pluck('channel_item_id')->all());
+
+        // Only wrong products now: the old rows go, the history stays, and the product leaves the queue head.
+        $this->service([$listing('2', 999, 'Audi Q5 2019-2023 Front Left Fender Liner')])->compareProduct($product);
+
+        $this->assertSame(0, ProductPriceComparison::count());
+        $this->assertSame(4, ProductPriceSnapshot::count());
+        $this->assertNotNull($product->fresh()->price_last_compared_at);
+    }
+
+    public function test_the_details_of_the_best_sellers_are_stored(): void
+    {
+        config(['market_research.sold_lookup.enabled' => false]);
+        $product = $this->product();
+
+        $this->service([$this->item('alpha', '10.00', 5, 'A1') + [
+            'title' => 'Front Brake Pads',
+            'image' => ['imageUrl' => 'https://example.test/a.jpg'],
+            'condition' => 'New',
+            'shippingOptions' => [['shippingCost' => ['value' => '4.50']]],
+            'itemLocation' => ['country' => 'US'],
+        ]])->compareProduct($product);
+
+        $row = ProductPriceComparison::first();
+        $this->assertSame('Front Brake Pads', $row->listing_title);
+        $this->assertSame('https://example.test/a.jpg', $row->image_url);
+        $this->assertSame('New', $row->item_condition);
+        $this->assertEquals(4.5, $row->shipping_cost);
+        $this->assertSame('US', $row->item_location);
+        $this->assertNull($row->seller_feedback_pct);
     }
 
     public function test_prune_removes_only_rows_older_than_the_retention_window(): void

@@ -182,6 +182,10 @@ class MarketResearchController extends Controller
             'items_sold_last_month' => $row->items_sold_last_month,
             'rank' => $row->rank,
             'captured_at' => $row->captured_at,
+            'listing_title' => $row->listing_title,
+            'item_condition' => $row->item_condition,
+            'shipping_cost' => $row->shipping_cost,
+            'listing_url' => $row->listing_url,
         ])->toArray();
 
         $columns = [
@@ -200,6 +204,10 @@ class MarketResearchController extends Controller
             'velocity_30d' => ['label' => 'Units/Day 30d (est.)', 'format' => 'decimal'],
             'trend' => ['label' => 'Trend'],
             'demand_score' => ['label' => 'Demand Score'],
+            'listing_title' => ['label' => 'Listing Title'],
+            'item_condition' => ['label' => 'Condition'],
+            'shipping_cost' => ['label' => 'Shipping Cost'],
+            'listing_url' => ['label' => 'Listing URL'],
         ];
 
         $export = new ReportExport($data, $columns, array_keys($columns), 'Market Research');
