@@ -426,10 +426,6 @@
                                     <td>Item Subtotal</td>
                                     <td class="text-end">{{ $cur }} {{ number_format($order->subtotal, 2) }}</td>
                                 </tr>
-                                <tr>
-                                    <td>Shipping and Handling</td>
-                                    <td class="text-end">{{ $cur }} {{ number_format($order->shipping_cost, 2) }}</td>
-                                </tr>
                                 @if($order->discount > 0)
                                 <tr>
                                     <td>Discount</td>
