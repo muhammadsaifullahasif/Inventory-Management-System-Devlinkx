@@ -1189,6 +1189,8 @@ class ReportController extends Controller
             'total_revenue' => 'total_revenue',
         ]);
 
+        $reportData = $this->paginateCollection($reportData, 25, 'group_page', $request);
+
         $ordersQuery = Order::with(['salesChannel'])
             ->whereDate('order_date', '>=', $dateFrom)
             ->whereDate('order_date', '<=', $dateTo);

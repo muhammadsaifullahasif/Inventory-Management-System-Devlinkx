@@ -337,6 +337,16 @@
                     </table>
                 </div>
             </div>
+            @if ($reportData->hasPages())
+                <div class="card-footer">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="text-muted small">
+                            Showing {{ $reportData->firstItem() }} to {{ $reportData->lastItem() }} of {{ $reportData->total() }} rows
+                        </div>
+                        <div>{{ $reportData->links('pagination::bootstrap-5') }}</div>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 
