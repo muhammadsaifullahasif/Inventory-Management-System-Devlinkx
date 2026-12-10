@@ -164,7 +164,7 @@
                                         <td class="ps-3">
                                             <div class="item-checkbox ms-1">
                                                 <div class="custom-control custom-checkbox">
-                                                    <input type="checkbox" class="custom-control-input checkbox row-checkbox" id="{{ $warehouse->id }}" data-warehouse-id="{{ $warehouse->id }}">
+                                                    <input type="checkbox" class="custom-control-input checkbox row-checkbox" id="{{ $warehouse->id }}" value="{{ $warehouse->id }}" data-warehouse-id="{{ $warehouse->id }}">
                                                     <label for="{{ $warehouse->id }}" class="custom-control-label"></label>
                                                     <input type="hidden" class="warehouse-id-input" value="{{ $warehouse->id }}" disabled>
                                                 </div>

@@ -162,7 +162,7 @@
                                         <td class="ps-3">
                                             <div class="item-checkbox ms-1">
                                                 <div class="custom-control custom-checkbox">
-                                                    <input type="checkbox" class="custom-control-input checkbox row-checkbox" id="{{ $category->id }}" data-category-id="{{ $category->id }}">
+                                                    <input type="checkbox" class="custom-control-input checkbox row-checkbox" id="{{ $category->id }}" value="{{ $category->id }}" data-category-id="{{ $category->id }}">
                                                     <label for="{{ $category->id }}" class="custom-control-label"></label>
                                                     <input type="hidden" class="category-id-input" value="{{ $category->id }}" disabled>
                                                 </div>
