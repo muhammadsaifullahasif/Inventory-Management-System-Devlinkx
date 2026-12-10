@@ -541,7 +541,7 @@
                                 </tr>
                                 <tr>
                                     <td class="text-muted">Shipping and Handling</td>
-                                    <td class="text-end text-muted">{{ $cur }} {{ number_format($order->shipping_cost, 2) }}</td>
+                                    <td class="text-end text-muted">-{{ $cur }} {{ number_format($earningsBreakdown['shipping_and_handling'], 2) }}</td>
                                 </tr>
                                 <tr class="bg-light">
                                     <td><strong>Net Order Earning</strong></td>

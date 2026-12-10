@@ -271,7 +271,7 @@ class EbayFinanceSyncService
      * marketplace fees + shipping labels + other charges (8.78 + 7.09 =
      * 15.87), NOT shipping/ad-fee alone. "Order earnings" is what eBay
      * actually pays out (Gross − Expenses − Refunds). "Your cost" and "Net
-     * order earning" (= Order earnings − Your cost) are this app's own
+     * order earning" (= Order earnings − Your cost − Shipping and handling) are this app's own
      * addition — eBay has no concept of product cost.
      *
      * @return array{
@@ -287,6 +287,7 @@ class EbayFinanceSyncService
      *   adjustments: float,
      *   order_earnings: float,
      *   your_cost: float,
+     *   shipping_and_handling: float,
      *   net_order_earning: float,
      * }
      */
@@ -364,6 +365,9 @@ class EbayFinanceSyncService
             })
             ->sum(DB::raw('cost_at_sale * quantity'));
 
+        // Shipping and handling is deducted from the net order earning, along with your product cost.
+        $shippingAndHandling = (float) ($order->shipping_cost ?? 0);
+
         return [
             'ebay_collected_tax' => $ebayCollectedTax,
             'gross_amount' => $grossAmount,
@@ -381,7 +385,8 @@ class EbayFinanceSyncService
             'adjustments' => $adjustments,
             'order_earnings' => $orderEarnings,
             'your_cost' => $yourCost,
-            'net_order_earning' => $orderEarnings - $yourCost,
+            'shipping_and_handling' => $shippingAndHandling,
+            'net_order_earning' => $orderEarnings - $yourCost - $shippingAndHandling,
         ];
     }
 
