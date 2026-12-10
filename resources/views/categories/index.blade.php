@@ -180,7 +180,7 @@
                                         @endif
                                     </td>
                                     <td data-column="product_count">
-                                        {{ $category->products()->count() }}
+                                        <a href="{{ route('products.index', ['category_id' => [$category->id]]) }}" class="fw-semibold" title="View products in this category">{{ $category->products()->count() }}</a>
                                     </td>
                                     <td data-column="created_at"><span class="fs-12 text-muted">{{ \Carbon\Carbon::parse($category->created_at)->format('d M, Y') }}</span></td>
                                     <td>

@@ -160,7 +160,7 @@
                                     @endcan
                                     <td data-column="id">{{ $brand->id }}</td>
                                     <td data-column="name"><span class="fw-semibold">{{ $brand->name }}</span></td>
-                                    <td data-column="product_count">{{ $brand->products->count() }}</td>
+                                    <td data-column="product_count"><a href="{{ route('products.index', ['brand_id' => [$brand->id]]) }}" class="fw-semibold" title="View products of this brand">{{ $brand->products->count() }}</a></td>
                                     <td data-column="created_at"><span class="fs-12 text-muted">{{ \Carbon\Carbon::parse($brand->created_at)->format('d M, Y') }}</span></td>
                                     <td>
                                         <div class="hstack gap-2 justify-content-end">
