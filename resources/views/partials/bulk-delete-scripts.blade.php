@@ -14,6 +14,17 @@
         var bulkDeleteUrl = '{{ route($routeName ?? "bulk-delete") }}';
         var csrfToken = '{{ csrf_token() }}';
 
+        // Show the success message saved before the reload
+        var savedMessage = sessionStorage.getItem('bulkDeleteMessage');
+        if (savedMessage) {
+            sessionStorage.removeItem('bulkDeleteMessage');
+            var $alert = $('<div class="mb-3"><div class="alert alert-success alert-dismissible fade show" role="alert">' +
+                '<strong></strong>' +
+                '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div></div>');
+            $alert.find('strong').text(savedMessage);
+            $('.main-content').prepend($alert);
+        }
+
         // Select All checkbox
         $(document).on('change', '#selectAll', function() {
             var isChecked = $(this).prop('checked');
@@ -92,7 +103,8 @@
                     },
                     success: function(response) {
                         if (response.success) {
-                            // Show success message and reload
+                            // Keep the message across the reload; it is shown on page load below
+                            sessionStorage.setItem('bulkDeleteMessage', response.message || 'Selected ' + itemName + ' deleted successfully.');
                             location.reload();
                         } else {
                             alert(response.message || 'Failed to delete ' + itemName);
