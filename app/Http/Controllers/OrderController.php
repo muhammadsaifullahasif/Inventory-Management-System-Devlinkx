@@ -35,7 +35,7 @@ class OrderController extends Controller
         $this->middleware(PermissionMiddleware::using('view orders'), ['only' => [
             'index', 'show', 'getByEbayOrderId', 'rateInfo', 'getShippingRates', 'statistics',
             'export', 'outOfStockOrders', 'exportOutOfStockOrders',
-            'unmatchedSkus', 'exportUnmatchedSkus', 'returnsRefunds', 'exportReturnsRefunds',
+            'unmatchedSkus', 'exportUnmatchedSkus', 'zeroShippingOrders', 'exportZeroShippingOrders', 'returnsRefunds', 'exportReturnsRefunds',
         ]]);
         $this->middleware(PermissionMiddleware::using('add orders'), ['only' => ['create', 'store']]);
         $this->middleware(PermissionMiddleware::using('edit orders'), ['only' => [
@@ -1399,6 +1399,61 @@ class OrderController extends Controller
             $item->last_purchase_id = $purchaseId;
             $item->last_purchase_number = $purchaseId ? ($numbers[$purchaseId] ?? null) : null;
         }
+    }
+
+    /**
+     * Same filters as the All Orders page, limited to orders whose shipping cost is zero (or not set).
+     */
+    protected function buildZeroShippingOrdersQuery(Request $request)
+    {
+        return $this->buildOrdersQuery($request)
+            ->where(function ($q) {
+                $q->whereNull('shipping_cost')->orWhere('shipping_cost', '<=', 0);
+            });
+    }
+
+    /**
+     * List orders whose shipping cost is zero, with the All Orders filters.
+     */
+    public function zeroShippingOrders(Request $request)
+    {
+        $sortable = ['order_date', 'order_number', 'total', 'subtotal', 'created_at'];
+        $sortBy = in_array($request->input('sort_by'), $sortable, true) ? $request->sort_by : 'order_date';
+        $sortOrder = $request->input('sort_order', 'desc') === 'asc' ? 'asc' : 'desc';
+
+        $perPage = $request->input('per_page', 25);
+        $orders = $this->buildZeroShippingOrdersQuery($request)
+            ->orderBy($sortBy, $sortOrder)
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $salesChannels = SalesChannel::all();
+        $categories = Category::orderBy('name')->get();
+        $brands = Brand::orderBy('name')->get();
+        $categoryIds = $this->catalogIds($request, 'category_id');
+        $brandIds = $this->catalogIds($request, 'brand_id');
+
+        $stats = [
+            'total_orders' => Order::where(function ($q) {
+                $q->whereNull('shipping_cost')->orWhere('shipping_cost', '<=', 0);
+            })->count(),
+            'filtered_orders' => $orders->total(),
+        ];
+
+        return view('orders.zero-shipping', compact('orders', 'salesChannels', 'categories', 'brands', 'categoryIds', 'brandIds', 'stats'));
+    }
+
+    /**
+     * Export the zero-shipping orders list (same filters as the page) to Excel.
+     */
+    public function exportZeroShippingOrders(Request $request)
+    {
+        $orders = $this->buildZeroShippingOrdersQuery($request)->orderBy('order_date', 'desc')->get();
+
+        return Excel::download(
+            new \App\Exports\OrdersExport($orders),
+            'zero-shipping-orders-' . now()->format('Y-m-d') . '.xlsx'
+        );
     }
 
     /**

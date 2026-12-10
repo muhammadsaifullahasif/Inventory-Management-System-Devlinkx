@@ -267,6 +267,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/orders-out-of-stock', [OrderController::class, 'outOfStockOrders'])->name('orders.out-of-stock');
     Route::get('/orders-out-of-stock/export', [OrderController::class, 'exportOutOfStockOrders'])->name('orders.out-of-stock.export');
     Route::get('/orders-unmatched-skus/export', [OrderController::class, 'exportUnmatchedSkus'])->name('orders.unmatched-skus.export');
+    Route::get('/orders-zero-shipping', [OrderController::class, 'zeroShippingOrders'])->name('orders.zero-shipping');
+    Route::get('/orders-zero-shipping/export', [OrderController::class, 'exportZeroShippingOrders'])->name('orders.zero-shipping.export');
 
     // Returns (manual + eBay, restock-tracked)
     Route::post('/orders/{orderId}/returns', [OrderReturnController::class, 'store'])->name('orders.returns.store');
