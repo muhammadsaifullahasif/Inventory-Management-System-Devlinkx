@@ -77,6 +77,7 @@
                         $brandColumns = [
                             ['key' => 'id', 'label' => '#', 'default' => true],
                             ['key' => 'name', 'label' => 'Name', 'default' => true],
+                            ['key' => 'product_count', 'label' => 'Product Count', 'default' => true], 
                             ['key' => 'created_at', 'label' => 'Created At', 'default' => true],
                         ];
                     @endphp
@@ -102,9 +103,10 @@
                                     $currentSort = request('sort_by', 'id');
                                     $currentOrder = request('sort_order', 'desc');
                                     $sortableColumns = [
-                                        'id' => ['label' => '#', 'column' => 'id', 'style' => ''],
-                                        'name' => ['label' => 'Name', 'column' => 'name', 'style' => ''],
-                                        'created_at' => ['label' => 'Created At', 'column' => 'created_at', 'style' => ''],
+                                        'id' => ['label' => '#', 'column' => 'id', 'style' => '', 'default' => true],
+                                        'name' => ['label' => 'Name', 'column' => 'name', 'style' => '', 'default' => true],
+                                        'product_count' => ['label' => 'Product Count', 'column' => 'product_count', 'style' => '', 'default' => false], 
+                                        'created_at' => ['label' => 'Created At', 'column' => 'created_at', 'style' => '', 'default' => true],
                                     ];
                                 @endphp
                                 @foreach ($sortableColumns as $key => $col)
@@ -115,20 +117,24 @@
                                                 $nextOrder = ($isActive && $currentOrder === 'asc') ? 'desc' : 'asc';
                                                 $sortUrl = request()->fullUrlWithQuery(['sort_by' => $col['column'], 'sort_order' => $nextOrder]);
                                             @endphp
-                                            <a href="{{ $sortUrl }}" class="d-flex align-items-center text-dark text-decoration-none sortable-header {{ $isActive ? 'active' : '' }}">
-                                                {{ $col['label'] }}
-                                                <span class="sort-arrows ms-1">
-                                                    @if($isActive)
-                                                        @if($currentOrder === 'asc')
-                                                            <i class="feather-arrow-up fs-12"></i>
+                                            @if ($col['default'])
+                                                <a href="{{ $sortUrl }}" class="d-flex align-items-center text-dark text-decoration-none sortable-header {{ $isActive ? 'active' : '' }}">
+                                                    {{ $col['label'] }}
+                                                    <span class="sort-arrows ms-1">
+                                                        @if($isActive)
+                                                            @if($currentOrder === 'asc')
+                                                                <i class="feather-arrow-up fs-12"></i>
+                                                            @else
+                                                                <i class="feather-arrow-down fs-12"></i>
+                                                            @endif
                                                         @else
-                                                            <i class="feather-arrow-down fs-12"></i>
+                                                            <i class="feather-chevrons-up fs-10 text-muted opacity-50"></i>
                                                         @endif
-                                                    @else
-                                                        <i class="feather-chevrons-up fs-10 text-muted opacity-50"></i>
-                                                    @endif
-                                                </span>
-                                            </a>
+                                                    </span>
+                                                </a>
+                                            @else
+                                                {{ $col['label'] }}
+                                            @endif
                                         @else
                                             {{ $col['label'] }}
                                         @endif
@@ -154,6 +160,7 @@
                                     @endcan
                                     <td data-column="id">{{ $brand->id }}</td>
                                     <td data-column="name"><span class="fw-semibold">{{ $brand->name }}</span></td>
+                                    <td data-column="product_count">{{ $brand->products->count() }}</td>
                                     <td data-column="created_at"><span class="fs-12 text-muted">{{ \Carbon\Carbon::parse($brand->created_at)->format('d M, Y') }}</span></td>
                                     <td>
                                         <div class="hstack gap-2 justify-content-end">
