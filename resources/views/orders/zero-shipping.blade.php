@@ -181,7 +181,12 @@
                                 <td class="text-end text-danger">{{ number_format($order->shipping_cost ?? 0, 2) }}</td>
                                 <td class="text-end">{{ $order->currency ?? 'USD' }} {{ number_format($order->total, 2) }}</td>
                                 <td class="text-end">
-                                    <a href="{{ route('orders.show', $order->id) }}" class="avatar-text avatar-md" title="View"><i class="feather-eye"></i></a>
+                                    <div class="hstack gap-2 justify-content-end">
+                                        <a href="{{ route('orders.shipping-cost.create', ['id' => $order->id, 'return_url' => request()->fullUrl()]) }}" class="btn btn-xs btn-primary">
+                                            <i class="feather-plus me-1"></i>Add Shipping Cost
+                                        </a>
+                                        <a href="{{ route('orders.show', $order->id) }}" class="avatar-text avatar-md" title="View"><i class="feather-eye"></i></a>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

@@ -41,7 +41,7 @@ class OrderController extends Controller
         $this->middleware(PermissionMiddleware::using('edit orders'), ['only' => [
             'edit', 'update', 'markAsShipped', 'cancel', 'syncEbayOrderStatus', 'refund',
             'partialRefund', 'updateRefundAmount', 'generateShippingLabel', 'generateMultiPackageLabels',
-            'downloadLabel', 'cancelLabel', 'closeFedExShipments',
+            'downloadLabel', 'cancelLabel', 'closeFedExShipments', 'addShippingCost', 'storeShippingCost',
         ]]);
         $this->middleware(PermissionMiddleware::using('delete orders'), ['only' => ['destroy', 'bulkDelete']]);
     }
@@ -1441,6 +1441,49 @@ class OrderController extends Controller
         ];
 
         return view('orders.zero-shipping', compact('orders', 'salesChannels', 'categories', 'brands', 'categoryIds', 'brandIds', 'stats'));
+    }
+
+    /**
+     * Form to add a shipping cost + carrier to an order (used from the Zero Shipping Orders page).
+     */
+    public function addShippingCost(Request $request, $id)
+    {
+        $order = Order::with('salesChannel')->findOrFail($id);
+        $carriers = Shipping::where('active_status', '1')->where('delete_status', '0')->orderBy('name')->pluck('name');
+        $returnUrl = $this->zeroShippingReturnUrl($request->input('return_url'));
+
+        return view('orders.add-shipping-cost', compact('order', 'carriers', 'returnUrl'));
+    }
+
+    /**
+     * Save the shipping cost + carrier on the order.
+     */
+    public function storeShippingCost(Request $request, $id)
+    {
+        $order = Order::findOrFail($id);
+
+        $validated = $request->validate([
+            'shipping_cost' => 'required|numeric|gt:0|max:999999.99',
+            'shipping_carrier' => 'required|string|max:255',
+        ]);
+
+        $order->update([
+            'shipping_cost' => $validated['shipping_cost'],
+            'shipping_carrier' => $validated['shipping_carrier'],
+        ]);
+
+        return redirect($this->zeroShippingReturnUrl($request->input('return_url')))
+            ->with('success', 'Shipping cost added to order ' . $order->order_number . '.');
+    }
+
+    /**
+     * Only allow returning to the Zero Shipping Orders page (keeps its filters), never an arbitrary URL.
+     */
+    protected function zeroShippingReturnUrl(?string $url): string
+    {
+        $base = route('orders.zero-shipping');
+
+        return ($url && str_starts_with($url, $base)) ? $url : $base;
     }
 
     /**
