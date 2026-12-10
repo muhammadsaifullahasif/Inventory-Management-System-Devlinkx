@@ -55,7 +55,7 @@ class NetProfitReportExport implements FromArray, WithHeadings, WithStyles, With
 
     public function headings(): array
     {
-        $groupLabel = $this->groupBy === 'date' ? 'Date' : 'Sales Channel';
+        $groupLabel = ['date' => 'Date', 'category' => 'Category', 'product' => 'Product', 'order' => 'Order #'][$this->groupBy] ?? 'Sales Channel';
 
         return [$groupLabel, 'Net Revenue', 'COGS', 'eBay Fees', 'Shipping Costs', 'Contribution Profit'];
     }

@@ -49,6 +49,16 @@ class RevenueReportExport implements FromArray, WithHeadings, WithStyles, WithTi
                     number_format($item['quantity_sold'], 0),
                     number_format($item['total_revenue'], 2),
                 ];
+            } elseif ($this->groupBy === 'order') {
+                $row = [
+                    $item['name'],
+                    $item['formatted_date'],
+                    $item['channel'],
+                    number_format($item['items_sold'], 0),
+                    number_format($item['gross_revenue'], 2),
+                    number_format($item['total_refunds'], 2),
+                    number_format($item['net_revenue'], 2),
+                ];
             } elseif ($this->groupBy === 'date') {
                 $row = [
                     $item['formatted_date'],
@@ -81,6 +91,8 @@ class RevenueReportExport implements FromArray, WithHeadings, WithStyles, WithTi
             return ['Product', 'SKU', 'Qty Sold', 'Revenue'];
         } elseif ($this->groupBy === 'category') {
             return ['Category', 'Qty Sold', 'Revenue'];
+        } elseif ($this->groupBy === 'order') {
+            return ['Order #', 'Date', 'Channel', 'Items Sold', 'Gross Revenue', 'Refunds', 'Net Revenue'];
         } elseif ($this->groupBy === 'date') {
             return ['Date', 'Orders', 'Items Sold', 'Gross Revenue', 'Refunds', 'Net Revenue'];
         }

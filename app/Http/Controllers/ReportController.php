@@ -697,7 +697,7 @@ class ReportController extends Controller
         $supplierId = $request->get('supplier_id');
         $warehouseId = $request->get('warehouse_id');
         $status = $request->get('status');
-        $groupBy = $request->get('group_by', 'supplier'); // supplier, warehouse, product
+        $groupBy = $request->get('group_by', 'supplier'); // supplier, warehouse, product, category, order
         $categoryIds = $this->catalogIds($request, 'category_id');
         $brandIds = $this->catalogIds($request, 'brand_id');
 
@@ -780,6 +780,8 @@ class ReportController extends Controller
             $reportData = $this->groupPurchasesByProduct($purchases);
         } elseif ($groupBy === 'category') {
             $reportData = $this->groupPurchasesByCategory($purchases);
+        } elseif ($groupBy === 'order') {
+            $reportData = $this->groupPurchasesByOrder($purchases);
         }
 
         $reportData = $this->applyCollectionSort($reportData, $request, [
@@ -955,6 +957,38 @@ class ReportController extends Controller
     }
 
     /**
+     * Group purchases by purchase order (one row per purchase)
+     */
+    protected function groupPurchasesByOrder($purchases)
+    {
+        $grouped = [];
+
+        foreach ($purchases as $purchase) {
+            $row = [
+                'name' => $purchase->purchase_number,
+                'purchase_id' => $purchase->id,
+                'purchase_count' => 1,
+                'ordered_qty' => 0,
+                'received_qty' => 0,
+                'ordered_value' => 0,
+                'received_value' => 0,
+                'purchases' => [$purchase],
+            ];
+
+            foreach ($purchase->purchase_items as $item) {
+                $row['ordered_qty'] += (float) $item->quantity;
+                $row['received_qty'] += (float) $item->received_quantity;
+                $row['ordered_value'] += (float) $item->quantity * (float) $item->price;
+                $row['received_value'] += (float) $item->received_quantity * (float) $item->price;
+            }
+
+            $grouped[] = $row;
+        }
+
+        return collect($grouped)->sortByDesc('ordered_value')->values();
+    }
+
+    /**
      * Group purchases by product category
      */
     protected function groupPurchasesByCategory($purchases)
@@ -1056,6 +1090,8 @@ class ReportController extends Controller
             $groupedData = $this->groupPurchasesByProduct($purchases);
         } elseif ($groupBy === 'category') {
             $groupedData = $this->groupPurchasesByCategory($purchases);
+        } elseif ($groupBy === 'order') {
+            $groupedData = $this->groupPurchasesByOrder($purchases);
         } else {
             $groupedData = $this->groupPurchasesBySupplier($purchases);
         }
@@ -1094,7 +1130,7 @@ class ReportController extends Controller
         $channelId = $request->get('channel_id');
         $orderStatus = $request->get('order_status');
         $paymentStatus = $request->get('payment_status');
-        $groupBy = $request->get('group_by', 'channel'); // channel, product, date, category
+        $groupBy = $request->get('group_by', 'channel'); // channel, product, date, category, order
         $categoryIds = array_filter((array) $request->get('category_id', []));
         $brandIds = array_filter((array) $request->get('brand_id', []));
 
@@ -1136,6 +1172,8 @@ class ReportController extends Controller
             $reportData = $this->groupRevenueByDate($allOrders);
         } elseif ($groupBy === 'category') {
             $reportData = $this->groupRevenueByCategory($allOrders);
+        } elseif ($groupBy === 'order') {
+            $reportData = $this->groupRevenueByOrder($allOrders);
         }
 
         $reportData = $this->applyCollectionSort($reportData, $request, [
@@ -1389,6 +1427,35 @@ class ReportController extends Controller
     }
 
     /**
+     * Group revenue by order (one row per order)
+     */
+    protected function groupRevenueByOrder($orders)
+    {
+        $grouped = [];
+
+        foreach ($orders as $order) {
+            $isRevenueOrder = in_array($order->payment_status, ['paid', 'refunded']);
+            $gross = $isRevenueOrder ? (float) $order->total - (float) $order->tax : 0;
+            $refunds = $isRevenueOrder ? (float) $order->total_refunded : 0;
+
+            $grouped[] = [
+                'name' => $order->order_number,
+                'order_id' => $order->id,
+                'formatted_date' => $order->order_date ? $order->order_date->format('M d, Y') : 'Unknown',
+                'channel' => $order->salesChannel->name ?? 'Direct Sales',
+                'order_count' => 1,
+                'revenue_order_count' => $isRevenueOrder ? 1 : 0,
+                'items_sold' => $isRevenueOrder ? $order->items->sum(fn ($item) => $this->isBundleComponentItem($item) ? 0 : $item->quantity) : 0,
+                'gross_revenue' => $gross,
+                'total_refunds' => $refunds,
+                'net_revenue' => $gross - $refunds,
+            ];
+        }
+
+        return collect($grouped)->sortByDesc('net_revenue')->values();
+    }
+
+    /**
      * Group revenue by date
      */
     protected function groupRevenueByDate($orders)
@@ -1474,6 +1541,8 @@ class ReportController extends Controller
             $groupedData = $this->groupRevenueByDate($allOrders);
         } elseif ($groupBy === 'category') {
             $groupedData = $this->groupRevenueByCategory($allOrders);
+        } elseif ($groupBy === 'order') {
+            $groupedData = $this->groupRevenueByOrder($allOrders);
         } else {
             $groupBy = 'channel';
             $groupedData = $this->groupRevenueByChannel($allOrders);
@@ -1927,7 +1996,7 @@ class ReportController extends Controller
         $dateFrom = $request->get('date_from', date('Y-m-01'));
         $dateTo = $request->get('date_to', date('Y-m-d'));
         $channelId = $request->get('channel_id');
-        $groupBy = $request->get('group_by', 'channel'); // channel, date, category
+        $groupBy = $request->get('group_by', 'channel'); // channel, date, category, product, order
         $categoryIds = array_filter((array) $request->get('category_id', []));
         $brandIds = array_filter((array) $request->get('brand_id', []));
 
@@ -1938,6 +2007,17 @@ class ReportController extends Controller
         $summary = $this->buildNetProfitSummary($dateFrom, $dateTo, $channelId, $categoryIds, $brandIds);
 
         $reportData = $this->buildNetProfitGroupedData($dateFrom, $dateTo, $channelId, $groupBy, $categoryIds, $brandIds);
+
+        // Product Details / Order Details cards - always shown, independent of group_by
+        $productDetails = $groupBy === 'product'
+            ? $reportData
+            : $this->buildNetProfitGroupedData($dateFrom, $dateTo, $channelId, 'product', $categoryIds, $brandIds);
+        $orderDetails = $groupBy === 'order'
+            ? $reportData
+            : $this->buildNetProfitGroupedData($dateFrom, $dateTo, $channelId, 'order', $categoryIds, $brandIds);
+
+        $productDetails = $this->paginateCollection($productDetails->sortByDesc('contribution_profit')->values(), 25, 'product_page', $request);
+        $orderDetails = $this->paginateCollection($orderDetails->sortByDesc('contribution_profit')->values(), 25, 'order_page', $request);
 
         $reportData = $this->applyCollectionSort($reportData, $request, [
             'name' => 'name',
@@ -1951,6 +2031,8 @@ class ReportController extends Controller
         return view('reports.net-profit-report', compact(
             'summary',
             'reportData',
+            'productDetails',
+            'orderDetails',
             'salesChannels',
             'categories',
             'categoryIds',
@@ -1961,6 +2043,22 @@ class ReportController extends Controller
             'channelId',
             'groupBy'
         ));
+    }
+
+    /**
+     * Paginate an in-memory collection, keeping the current query string.
+     */
+    protected function paginateCollection($collection, int $perPage, string $pageName, Request $request)
+    {
+        $page = max(1, (int) $request->get($pageName, 1));
+
+        return new \Illuminate\Pagination\LengthAwarePaginator(
+            $collection->forPage($page, $perPage)->values(),
+            $collection->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'pageName' => $pageName, 'query' => $request->query()]
+        );
     }
 
     protected function buildNetProfitSummary(string $dateFrom, string $dateTo, $channelId, $categoryIds = [], $brandIds = [])
@@ -2073,53 +2171,90 @@ class ReportController extends Controller
     {
         $groups = [];
 
-        $ensureGroup = function (&$groups, $key, $name) {
+        // category / product grouping splits order-level amounts across items
+        $isSplit = in_array($groupBy, ['category', 'product'], true);
+
+        $ensureGroup = function (&$groups, $key, $name, array $extra = []) {
             if (!isset($groups[$key])) {
-                $groups[$key] = [
+                $groups[$key] = array_merge([
                     'name' => $name,
                     'net_revenue' => 0,
                     'cogs' => 0,
                     'ebay_fees' => 0,
                     'shipping_costs' => 0,
-                ];
+                ], $extra);
             }
         };
 
-        // [key, name, weight] for each category present in the order's items,
-        // weighted by that category's share of the order's item revenue.
-        $categoryWeights = function ($order) {
+        // [key, name, extra] for the group an order line item belongs to
+        // (category or product grouping).
+        $itemGroup = function ($item) use ($groupBy) {
+            if ($groupBy === 'product') {
+                $product = $item->product;
+
+                return [
+                    $item->product_id ?? ($item->sku ?: $item->title),
+                    $product->name ?? $item->title,
+                    ['sku' => $item->sku],
+                ];
+            }
+
+            $category = $item->product->category ?? null;
+
+            return [$category->id ?? 'uncategorized', $category->name ?? 'Uncategorized', []];
+        };
+
+        // [key, name, weight, extra] for each group present in the order's
+        // items, weighted by that group's share of the order's item revenue.
+        $itemWeights = function ($order) use ($itemGroup, $groupBy) {
             $items = $order->items->reject(fn($item) => $this->isBundleComponentItem($item));
             $totalRevenue = (float) $items->sum('total_price');
 
-            if ($totalRevenue <= 0) {
-                $categories = $items->map(fn($item) => $item->product->category ?? null)->filter()->unique('id');
-
-                if ($categories->isEmpty()) {
-                    return [['uncategorized', 'Uncategorized', 1.0]];
-                }
-
-                $share = 1 / $categories->count();
-
-                return $categories->map(fn($cat) => [$cat->id, $cat->name, $share])->all();
-            }
-
-            $byCategory = [];
+            $byGroup = [];
 
             foreach ($items as $item) {
-                $category = $item->product->category ?? null;
-                $key = $category->id ?? 'uncategorized';
-                $name = $category->name ?? 'Uncategorized';
+                [$key, $name, $extra] = $itemGroup($item);
 
-                if (!isset($byCategory[$key])) {
-                    $byCategory[$key] = ['name' => $name, 'revenue' => 0];
+                if (!isset($byGroup[$key])) {
+                    $byGroup[$key] = ['name' => $name, 'extra' => $extra, 'revenue' => 0];
                 }
 
-                $byCategory[$key]['revenue'] += (float) $item->total_price;
+                $byGroup[$key]['revenue'] += (float) $item->total_price;
             }
 
-            return collect($byCategory)->map(function ($data, $key) use ($totalRevenue) {
-                return [$key, $data['name'], $data['revenue'] / $totalRevenue];
+            if (empty($byGroup)) {
+                return [['uncategorized', $groupBy === 'product' ? 'No Product' : 'Uncategorized', 1.0, []]];
+            }
+
+            $count = count($byGroup);
+
+            return collect($byGroup)->map(function ($data, $key) use ($totalRevenue, $count) {
+                $weight = $totalRevenue > 0 ? $data['revenue'] / $totalRevenue : 1 / $count;
+
+                return [$key, $data['name'], $weight, $data['extra']];
             })->values()->all();
+        };
+
+        // [key, name, extra] for channel / date / order grouping of an order.
+        $orderGroup = function ($order) use ($groupBy) {
+            if ($groupBy === 'order') {
+                return [$order->id, $order->order_number, [
+                    'order_id' => $order->id,
+                    'order_date' => $order->order_date ? $order->order_date->format('M d, Y') : '-',
+                    'channel' => $order->salesChannel->name ?? 'Direct Sales',
+                    'buyer' => $order->buyer_name ?? $order->buyer_username ?? '-',
+                ]];
+            }
+
+            if ($groupBy === 'date') {
+                return [
+                    $order->order_date ? $order->order_date->format('Y-m-d') : 'Unknown',
+                    $order->order_date ? $order->order_date->format('M d, Y') : 'Unknown',
+                    [],
+                ];
+            }
+
+            return [$order->sales_channel_id ?? 0, $order->salesChannel->name ?? 'Direct Sales', []];
         };
 
         // Net revenue
@@ -2128,7 +2263,7 @@ class ReportController extends Controller
             ->whereIn('payment_status', ['paid', 'refunded'])
             ->with('salesChannel');
 
-        if ($groupBy === 'category') {
+        if ($isSplit) {
             $orderQuery->with('items.product.category');
         }
 
@@ -2141,22 +2276,21 @@ class ReportController extends Controller
         foreach ($orderQuery->get() as $order) {
             $netRevenue = (float) $order->total - (float) ($order->total_refunded ?? 0);
 
-            if ($groupBy === 'category') {
-                foreach ($categoryWeights($order) as [$key, $name, $weight]) {
-                    $ensureGroup($groups, $key, $name);
+            if ($isSplit) {
+                foreach ($itemWeights($order) as [$key, $name, $weight, $extra]) {
+                    $ensureGroup($groups, $key, $name, $extra);
                     $groups[$key]['net_revenue'] += $netRevenue * $weight;
                 }
                 continue;
             }
 
-            $key = $groupBy === 'date' ? ($order->order_date ? $order->order_date->format('Y-m-d') : 'Unknown') : ($order->sales_channel_id ?? 0);
-            $name = $groupBy === 'date' ? ($order->order_date ? $order->order_date->format('M d, Y') : 'Unknown') : ($order->salesChannel->name ?? 'Direct Sales');
+            [$key, $name, $extra] = $orderGroup($order);
 
-            $ensureGroup($groups, $key, $name);
+            $ensureGroup($groups, $key, $name, $extra);
             $groups[$key]['net_revenue'] += $netRevenue;
         }
 
-        // COGS - exact per category since it's already recorded per order_item
+        // COGS - exact per category/product since it's already recorded per order_item
         $cogsQuery = OrderItem::join('orders', 'orders.id', '=', 'order_items.order_id')
             ->select('order_items.*', 'orders.order_date', 'orders.sales_channel_id')
             ->whereDate('orders.order_date', '>=', $dateFrom)
@@ -2169,7 +2303,7 @@ class ReportController extends Controller
             })
             ->with('order.salesChannel');
 
-        if ($groupBy === 'category') {
+        if ($isSplit) {
             $cogsQuery->with('product.category');
         }
 
@@ -2182,29 +2316,27 @@ class ReportController extends Controller
         foreach ($cogsQuery->get() as $item) {
             $cogsAmount = (float) ($item->cost_at_sale ?? 0) * $item->quantity;
 
-            if ($groupBy === 'category') {
-                $category = $item->product->category ?? null;
-                $key = $category->id ?? 'uncategorized';
-                $name = $category->name ?? 'Uncategorized';
+            if ($isSplit) {
+                [$key, $name, $extra] = $itemGroup($item);
 
-                $ensureGroup($groups, $key, $name);
+                $ensureGroup($groups, $key, $name, $extra);
                 $groups[$key]['cogs'] += $cogsAmount;
                 continue;
             }
 
-            $order = $item->order;
-            $key = $groupBy === 'date' ? ($order->order_date ? $order->order_date->format('Y-m-d') : 'Unknown') : ($order->sales_channel_id ?? 0);
-            $name = $groupBy === 'date' ? ($order->order_date ? $order->order_date->format('M d, Y') : 'Unknown') : ($order->salesChannel->name ?? 'Direct Sales');
+            [$key, $name, $extra] = $orderGroup($item->order);
 
-            $ensureGroup($groups, $key, $name);
+            $ensureGroup($groups, $key, $name, $extra);
             $groups[$key]['cogs'] += $cogsAmount;
         }
 
         // eBay fees (excludes shipping_label - reported below - and refund, already netted into revenue)
         $ebayQuery = $this->buildEbayExpensesQuery($dateFrom, $dateTo, $channelId, null)->with('salesChannel');
 
-        if ($groupBy === 'category') {
+        if ($isSplit) {
             $ebayQuery->with('order.items.product.category');
+        } elseif ($groupBy === 'order') {
+            $ebayQuery->with('order.salesChannel');
         }
 
         $this->applyCategoryBrandFilter($ebayQuery, 'order.items.product', $categoryIds, $brandIds);
@@ -2216,17 +2348,31 @@ class ReportController extends Controller
 
             $feeAmount = $this->ebayFinanceTransactionValue($transaction);
 
-            if ($groupBy === 'category') {
+            if ($isSplit) {
                 if (!$transaction->order) {
-                    $ensureGroup($groups, 'uncategorized', 'Uncategorized');
+                    $ensureGroup($groups, 'uncategorized', $groupBy === 'product' ? 'No Product' : 'Uncategorized');
                     $groups['uncategorized']['ebay_fees'] += $feeAmount;
                     continue;
                 }
 
-                foreach ($categoryWeights($transaction->order) as [$key, $name, $weight]) {
-                    $ensureGroup($groups, $key, $name);
+                foreach ($itemWeights($transaction->order) as [$key, $name, $weight, $extra]) {
+                    $ensureGroup($groups, $key, $name, $extra);
                     $groups[$key]['ebay_fees'] += $feeAmount * $weight;
                 }
+                continue;
+            }
+
+            if ($groupBy === 'order') {
+                if (!$transaction->order) {
+                    $ensureGroup($groups, 'unlinked', 'No linked order', ['order_id' => null, 'order_date' => '-', 'channel' => $transaction->salesChannel->name ?? '-', 'buyer' => '-']);
+                    $groups['unlinked']['ebay_fees'] += $feeAmount;
+                    continue;
+                }
+
+                [$key, $name, $extra] = $orderGroup($transaction->order);
+
+                $ensureGroup($groups, $key, $name, $extra);
+                $groups[$key]['ebay_fees'] += $feeAmount;
                 continue;
             }
 
@@ -2241,7 +2387,7 @@ class ReportController extends Controller
         foreach (['ebay' => 'channel_shipping_label_cost', 'system' => 'shipping_cost'] as $source => $costField) {
             $shippingQuery = $this->buildShippingExpensesQuery($source, $dateFrom, $dateTo, $channelId, null)->with('salesChannel');
 
-            if ($groupBy === 'category') {
+            if ($isSplit) {
                 $shippingQuery->with('items.product.category');
             }
 
@@ -2250,18 +2396,17 @@ class ReportController extends Controller
             foreach ($shippingQuery->get() as $order) {
                 $costAmount = (float) $order->{$costField};
 
-                if ($groupBy === 'category') {
-                    foreach ($categoryWeights($order) as [$key, $name, $weight]) {
-                        $ensureGroup($groups, $key, $name);
+                if ($isSplit) {
+                    foreach ($itemWeights($order) as [$key, $name, $weight, $extra]) {
+                        $ensureGroup($groups, $key, $name, $extra);
                         $groups[$key]['shipping_costs'] += $costAmount * $weight;
                     }
                     continue;
                 }
 
-                $key = $groupBy === 'date' ? ($order->order_date ? $order->order_date->format('Y-m-d') : 'Unknown') : ($order->sales_channel_id ?? 0);
-                $name = $groupBy === 'date' ? ($order->order_date ? $order->order_date->format('M d, Y') : 'Unknown') : ($order->salesChannel->name ?? 'Direct Sales');
+                [$key, $name, $extra] = $orderGroup($order);
 
-                $ensureGroup($groups, $key, $name);
+                $ensureGroup($groups, $key, $name, $extra);
                 $groups[$key]['shipping_costs'] += $costAmount;
             }
         }
@@ -2269,6 +2414,7 @@ class ReportController extends Controller
         foreach ($groups as &$group) {
             $group['contribution_profit'] = $group['net_revenue'] - $group['cogs'] - $group['ebay_fees'] - $group['shipping_costs'];
         }
+        unset($group);
 
         return collect($groups)->sortByDesc('net_revenue')->values();
     }

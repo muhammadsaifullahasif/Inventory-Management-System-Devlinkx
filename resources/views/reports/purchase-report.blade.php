@@ -91,6 +91,7 @@
                                     <option value="warehouse" {{ $groupBy == 'warehouse' ? 'selected' : '' }}>Warehouse</option>
                                     <option value="product" {{ $groupBy == 'product' ? 'selected' : '' }}>Product</option>
                                     <option value="category" {{ $groupBy == 'category' ? 'selected' : '' }}>Category</option>
+                                    <option value="order" {{ $groupBy == 'order' ? 'selected' : '' }}>Order</option>
                                 </select>
                             </div>
                             @include('partials.filters.multi-select-dropdown', ['name' => 'category_id', 'label' => 'Category', 'items' => $categories, 'selectedIds' => $categoryIds, 'idPrefix' => 'purchase_report_category'])
@@ -295,7 +296,13 @@
                         <tbody>
                             @forelse ($reportData as $group)
                                 <tr>
-                                    <td class="fw-semibold">{{ $group['name'] }}</td>
+                                    <td class="fw-semibold">
+                                        @if ($groupBy === 'order' && !empty($group['purchase_id']))
+                                            <a href="{{ route('purchases.show', $group['purchase_id']) }}">{{ $group['name'] }}</a>
+                                        @else
+                                            {{ $group['name'] }}
+                                        @endif
+                                    </td>
                                     @if ($groupBy === 'product')
                                         <td><code>{{ $group['sku'] ?? '-' }}</code></td>
                                         <td class="text-end">{{ number_format($group['avg_price'], 2) }}</td>

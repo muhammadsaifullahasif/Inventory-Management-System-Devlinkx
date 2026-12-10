@@ -79,6 +79,8 @@
                                     <option value="channel" {{ $groupBy == 'channel' ? 'selected' : '' }}>Sales Channel</option>
                                     <option value="date" {{ $groupBy == 'date' ? 'selected' : '' }}>Date</option>
                                     <option value="category" {{ $groupBy == 'category' ? 'selected' : '' }}>Category</option>
+                                    <option value="product" {{ $groupBy == 'product' ? 'selected' : '' }}>Product</option>
+                                    <option value="order" {{ $groupBy == 'order' ? 'selected' : '' }}>Order</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
@@ -221,7 +223,7 @@
     <div class="col-12 mb-3">
         <div class="alert alert-info py-2 px-3 mb-0 small">
             <i class="feather-info me-1"></i>
-            The channel/date breakdown below shows <strong>Contribution Profit</strong> (Net Revenue - COGS - eBay Fees - Shipping) -
+            The breakdowns below shows <strong>Contribution Profit</strong> (Net Revenue - COGS - eBay Fees - Shipping) -
             it excludes Operating Expenses, which aren't attributable to a single channel or order date. Grouping by date also means
             eBay fee rows land on the day eBay posted the fee, not the order date, so daily fee/revenue alignment can be approximate.
         </div>
@@ -241,7 +243,7 @@
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                @include('partials.sortable-th', ['column' => 'name', 'label' => $groupBy === 'date' ? 'Date' : ($groupBy === 'category' ? 'Category' : 'Sales Channel')])
+                                @include('partials.sortable-th', ['column' => 'name', 'label' => ['date' => 'Date', 'category' => 'Category', 'product' => 'Product', 'order' => 'Order #'][$groupBy] ?? 'Sales Channel'])
                                 @include('partials.sortable-th', ['column' => 'net_revenue', 'label' => 'Net Revenue', 'class' => 'text-end'])
                                 @include('partials.sortable-th', ['column' => 'cogs', 'label' => 'COGS', 'class' => 'text-end'])
                                 @include('partials.sortable-th', ['column' => 'ebay_fees', 'label' => 'eBay Fees', 'class' => 'text-end'])
@@ -252,7 +254,16 @@
                         <tbody>
                             @forelse ($reportData as $group)
                                 <tr>
-                                    <td class="fw-semibold">{{ $group['name'] }}</td>
+                                    <td class="fw-semibold">
+                                        @if ($groupBy === 'order' && !empty($group['order_id']))
+                                            <a href="{{ route('orders.show', $group['order_id']) }}">{{ $group['name'] }}</a>
+                                        @else
+                                            {{ $group['name'] }}
+                                        @endif
+                                        @if ($groupBy === 'product' && !empty($group['sku']))
+                                            <br><small class="text-muted fw-normal">{{ $group['sku'] }}</small>
+                                        @endif
+                                    </td>
                                     <td class="text-end">{{ number_format($group['net_revenue'], 2) }}</td>
                                     <td class="text-end text-danger">{{ number_format($group['cogs'], 2) }}</td>
                                     <td class="text-end text-danger">{{ number_format($group['ebay_fees'], 2) }}</td>
@@ -285,6 +296,106 @@
                     </table>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Product Details -->
+    <div class="col-12 mt-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="feather-package me-2"></i>Product Details</h5>
+                <span class="badge bg-soft-secondary text-secondary">{{ $productDetails->total() }} products</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>SKU</th>
+                                <th class="text-end">Net Revenue</th>
+                                <th class="text-end">COGS</th>
+                                <th class="text-end">eBay Fees</th>
+                                <th class="text-end">Shipping</th>
+                                <th class="text-end">Contribution Profit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($productDetails as $row)
+                                <tr>
+                                    <td class="fw-semibold">{{ $row['name'] }}</td>
+                                    <td><code>{{ $row['sku'] ?? '-' }}</code></td>
+                                    <td class="text-end">{{ number_format($row['net_revenue'], 2) }}</td>
+                                    <td class="text-end text-danger">{{ number_format($row['cogs'], 2) }}</td>
+                                    <td class="text-end text-danger">{{ number_format($row['ebay_fees'], 2) }}</td>
+                                    <td class="text-end text-danger">{{ number_format($row['shipping_costs'], 2) }}</td>
+                                    <td class="text-end fw-semibold {{ $row['contribution_profit'] >= 0 ? 'text-success' : 'text-danger' }}">{{ number_format($row['contribution_profit'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="text-center py-4 text-muted">No products found.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @if ($productDetails->hasPages())
+                <div class="card-footer">{{ $productDetails->links('pagination::bootstrap-5') }}</div>
+            @endif
+        </div>
+    </div>
+
+    <!-- Order Details -->
+    <div class="col-12 mt-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="feather-list me-2"></i>Order Details</h5>
+                <span class="badge bg-soft-secondary text-secondary">{{ $orderDetails->total() }} orders</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Order #</th>
+                                <th>Channel</th>
+                                <th>Buyer</th>
+                                <th class="text-end">Net Revenue</th>
+                                <th class="text-end">COGS</th>
+                                <th class="text-end">eBay Fees</th>
+                                <th class="text-end">Shipping</th>
+                                <th class="text-end">Contribution Profit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($orderDetails as $row)
+                                <tr>
+                                    <td><span class="fs-12 text-muted">{{ $row['order_date'] ?? '-' }}</span></td>
+                                    <td class="fw-semibold">
+                                        @if (!empty($row['order_id']))
+                                            <a href="{{ route('orders.show', $row['order_id']) }}">{{ $row['name'] }}</a>
+                                        @else
+                                            {{ $row['name'] }}
+                                        @endif
+                                    </td>
+                                    <td>{{ $row['channel'] ?? '-' }}</td>
+                                    <td>{{ $row['buyer'] ?? '-' }}</td>
+                                    <td class="text-end">{{ number_format($row['net_revenue'], 2) }}</td>
+                                    <td class="text-end text-danger">{{ number_format($row['cogs'], 2) }}</td>
+                                    <td class="text-end text-danger">{{ number_format($row['ebay_fees'], 2) }}</td>
+                                    <td class="text-end text-danger">{{ number_format($row['shipping_costs'], 2) }}</td>
+                                    <td class="text-end fw-semibold {{ $row['contribution_profit'] >= 0 ? 'text-success' : 'text-danger' }}">{{ number_format($row['contribution_profit'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="9" class="text-center py-4 text-muted">No orders found.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @if ($orderDetails->hasPages())
+                <div class="card-footer">{{ $orderDetails->links('pagination::bootstrap-5') }}</div>
+            @endif
         </div>
     </div>
 @endsection

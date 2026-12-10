@@ -87,6 +87,7 @@
                                     <option value="product" {{ $groupBy == 'product' ? 'selected' : '' }}>Product</option>
                                     <option value="date" {{ $groupBy == 'date' ? 'selected' : '' }}>Date</option>
                                     <option value="category" {{ $groupBy == 'category' ? 'selected' : '' }}>Category</option>
+                                    <option value="order" {{ $groupBy == 'order' ? 'selected' : '' }}>Order</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -264,6 +265,8 @@
                                     @include('partials.sortable-th', ['column' => 'sku', 'label' => 'SKU'])
                                 @elseif ($groupBy === 'category')
                                     @include('partials.sortable-th', ['column' => 'name', 'label' => 'Category'])
+                                @elseif ($groupBy === 'order')
+                                    @include('partials.sortable-th', ['column' => 'name', 'label' => 'Order #'])
                                 @else
                                     @include('partials.sortable-th', ['column' => 'name', 'label' => 'Sales Channel'])
                                 @endif
@@ -287,6 +290,11 @@
                                 <tr>
                                     @if ($groupBy === 'date')
                                         <td class="fw-semibold">{{ $group['formatted_date'] }}</td>
+                                    @elseif ($groupBy === 'order')
+                                        <td class="fw-semibold">
+                                            <a href="{{ route('orders.show', $group['order_id']) }}">{{ $group['name'] }}</a>
+                                            <br><small class="text-muted fw-normal">{{ $group['formatted_date'] }} &middot; {{ $group['channel'] }}</small>
+                                        </td>
                                     @elseif ($groupBy === 'product')
                                         <td class="fw-semibold">{{ $group['name'] }}</td>
                                         <td><code>{{ $group['sku'] ?? '-' }}</code></td>
