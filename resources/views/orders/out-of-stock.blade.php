@@ -67,11 +67,11 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label fs-12 text-muted">From Date</label>
-                    <input type="date" name="date_from" class="form-control form-control-sm" value="{{ request('date_from') }}">
+                    <input type="date" name="date_from" class="form-control form-control-sm" value="{{ request('date_from', now()->startOfMonth()->toDateString()) }}">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label fs-12 text-muted">To Date</label>
-                    <input type="date" name="date_to" class="form-control form-control-sm" value="{{ request('date_to') }}">
+                    <input type="date" name="date_to" class="form-control form-control-sm" value="{{ request('date_to', now()->endOfMonth()->toDateString()) }}">
                 </div>
                 <div class="col-md-3 d-flex align-items-end gap-2">
                     <button type="submit" class="btn btn-primary btn-sm">

@@ -1293,9 +1293,17 @@ class OrderController extends Controller
             ->orderByDesc('id')
             ->get(['id', 'purchase_number']);
 
+        $from = $request->filled('date_from') ? $request->date_from : now()->startOfMonth()->toDateString();
+        $to = $request->filled('date_to') ? $request->date_to : now()->endOfMonth()->toDateString();
+
         $stats = [
-            'total_orders' => Order::whereHas('items', fn ($q) => $q->where('was_out_of_stock', true))->count(),
-            'total_items' => OrderItem::where('was_out_of_stock', true)->count(),
+            'total_orders' => Order::whereDate('order_date', '>=', $from)
+                ->whereDate('order_date', '<=', $to)
+                ->whereHas('items', fn ($q) => $q->where('was_out_of_stock', true))
+                ->count(),
+            'total_items' => OrderItem::where('was_out_of_stock', true)
+                ->whereHas('order', fn ($oq) => $oq->whereDate('order_date', '>=', $from)->whereDate('order_date', '<=', $to))
+                ->count(),
         ];
 
         return view('orders.out-of-stock', compact('items', 'salesChannels', 'shipments', 'stats'));
@@ -1337,10 +1345,14 @@ class OrderController extends Controller
 
         if ($request->filled('date_from')) {
             $query->whereHas('order', fn ($oq) => $oq->whereDate('order_date', '>=', $request->date_from));
+        } else {
+            $query->whereHas('order', fn ($oq) => $oq->whereDate('order_date', '>=', now()->startOfMonth()));
         }
 
         if ($request->filled('date_to')) {
             $query->whereHas('order', fn ($oq) => $oq->whereDate('order_date', '<=', $request->date_to));
+        } else {
+            $query->whereHas('order', fn ($oq) => $oq->whereDate('order_date', '<=', now()->endOfMonth()));
         }
 
         // Only products that appear in the given shipment (purchase)
